@@ -1,18 +1,23 @@
 /**
  * Einstieg der Seite (#1.1, FR-002, NFR-007).
  *
- * `describeChrome`, `describeFocus` und `createFocusState` sind rein und laufen
- * ohne DOM unter `node --test`. `fillChrome`/`fillFocus` schreiben nur
+ * `describeLegend`, `describeNotes`, `applyOpenness`, `describeChrome`,
+ * `describeFocus` und `createFocusState` sind rein und laufen ohne DOM unter
+ * `node --test`. `fillChrome`/`fillNotes`/`fillFocus` schreiben nur
  * `textContent` und `hidden`, damit ein minimaler Dokument-Stub genügt.
  * `boot()` baut Chart (#1.4) und Label-Overlay (#1.5) und verdrahtet den
  * Fokus-Modus (#1.6): Klick auf Knoten/Label, Bund-Klick, «← zurück», Brotkrume
- * und Ausblenden von Legende/Fussnoten.
+ * und Ausblenden von Legende/Fussnoten. Legende (#8) und Fussnoten-Block (#8)
+ * kommen aus `BUDGET`, damit sie auch ohne CDN gefüllt bleiben (NFR-007).
  */
 import { chartAvailable, createChart } from "./chart.js";
-import { mio, signedMio } from "./format.js";
+import { mio, percent, round1, signedMio } from "./format.js";
 import { createLabels } from "./labels.js";
 import { buildModel } from "./model.js";
 import { STRINGS } from "./strings.js";
+
+/** Einnahme-Anker der MWST-Zweckbindungen (FR-012). */
+export const MWST_ANCHOR = "Mehrwertsteuer";
 
 /**
  * Liest die Datendatei: `window.BUDGET` (Test-Fixture) oder die globale
@@ -27,6 +32,96 @@ export function readBudget(scope = globalThis) {
 }
 
 /**
+ * Legende der Zweckbindungen aus den Haushaltsdaten (FR-005): Gesamtbetrag der
+ * gebundenen Einnahmen, Anteil am Einnahmen-Total und der Satz aus strings.js.
+ * Der Betrag stammt aus der Datendatei (`earmarksTotal`, sonst Summe der Regeln).
+ * @param {Record<string, any>} budget
+ * @param {typeof STRINGS} [strings]
+ * @returns {{total: number, income: number, share: string, text: string}}
+ */
+export function describeLegend(budget, strings = STRINGS) {
+  const totals = (budget && budget.totals) || {};
+  const income = Number(totals.income) || 0;
+  const rules = Array.isArray(budget && budget.earmarks) ? budget.earmarks : [];
+  const total =
+    typeof budget.earmarksTotal === "number"
+      ? budget.earmarksTotal
+      : round1(rules.reduce((sum, rule) => sum + (Number(rule && rule.amount) || 0), 0));
+
+  return { total, income, share: percent(total, income), text: strings.legend(total, income) };
+}
+
+/**
+ * Fussnoten-Block aus `BUDGET.footnotes` (FR-012): vier Vermerke mit den
+ * Beträgen der Datendatei, deutsche Wortlaute aus strings.js.
+ * @param {Record<string, any>} budget
+ * @param {typeof STRINGS} [strings]
+ * @returns {Array<{kind: string, title: string, text: string}>}
+ */
+export function describeNotes(budget, strings = STRINGS) {
+  const list = Array.isArray(budget && budget.footnotes) ? budget.footnotes : [];
+  const notes = [];
+
+  for (const footnote of list) {
+    if (!footnote || !footnote.kind) continue;
+    const kind = footnote.kind;
+    const title = footnote.title || "";
+    let text = "";
+
+    if (kind === "smallPurposes") {
+      const items = Array.isArray(footnote.items) ? footnote.items : [];
+      const total =
+        typeof footnote.total === "number"
+          ? footnote.total
+          : round1(items.reduce((sum, item) => sum + (Number(item && item.amount) || 0), 0));
+      const parts = items.map((item) =>
+        strings.notes.smallItem(item.purpose, item.target, item.amount),
+      );
+      text = strings.notes.small(items.length, total, parts.join(" · "));
+    } else if (kind === "offBudget") {
+      text = strings.notes.offBudget(footnote.amount, footnote.note || "");
+    } else if (kind === "openness") {
+      text = strings.notes.openness(footnote.controlTotal, footnote.components, footnote.open);
+    } else if (kind === "zeroPaid") {
+      const year = (budget.meta && budget.meta.year) || "";
+      text = strings.notes.zeroPaid(year, footnote.amount, footnote.note || "");
+    } else {
+      text = footnote.note || "";
+    }
+
+    if (title || text) notes.push({ kind, title, text });
+  }
+
+  return notes;
+}
+
+/**
+ * MWST-Offenheit in die Band-Tooltips (TC-8.5): ergänzt den Regelsatz der
+ * MWST-Bänder um den Offenheits-Vermerk aus `BUDGET.footnotes`. Liefert das
+ * Budget unverändert, wenn keine Offenheit oder kein MWST-Band vorliegt.
+ * @param {Record<string, any>} budget
+ * @param {typeof STRINGS} [strings]
+ * @returns {Record<string, any>}
+ */
+export function applyOpenness(budget, strings = STRINGS) {
+  if (!budget) return budget;
+  const footnotes = Array.isArray(budget.footnotes) ? budget.footnotes : [];
+  const openness = footnotes.find((note) => note && note.kind === "openness");
+  const earmarks = Array.isArray(budget.earmarks) ? budget.earmarks : [];
+  if (!openness || !earmarks.some((rule) => rule && rule.anchor === MWST_ANCHOR)) return budget;
+
+  const line = strings.tooltip.openness(openness.open, openness.controlTotal, openness.components);
+  return {
+    ...budget,
+    earmarks: earmarks.map((rule) =>
+      rule && rule.anchor === MWST_ANCHOR
+        ? { ...rule, rule: rule.rule ? `${rule.rule} · ${line}` : line }
+        : rule,
+    ),
+  };
+}
+
+/**
  * Alle Chrome-Texte aus den Haushaltsdaten (FR-002, FR-005).
  * @param {Record<string, any>} budget
  * @param {typeof STRINGS} [strings]
@@ -36,14 +131,13 @@ export function describeChrome(budget, strings = STRINGS) {
   const totals = budget.totals || {};
   const meta = budget.meta || {};
   const label = meta.label || "";
-  const earmarksTotal = Number(budget.earmarksTotal) || 0;
 
   return {
     eyebrow: strings.eyebrow(label),
     income: mio(totals.income),
     expenses: mio(totals.expenses),
     saldo: signedMio(totals.saldo),
-    legend: strings.legend(earmarksTotal, totals.income),
+    legend: describeLegend(budget, strings).text,
     sourceLine: strings.sourceLine(label, meta.unit || strings.unit),
     crumb: strings.crumbLevel1,
     hint: strings.hint,
@@ -142,6 +236,41 @@ export function fillChrome(elements, chrome) {
 }
 
 /**
+ * Füllt den Fussnoten-Block und schaltet ihn sichtbar (FR-012, NFR-005).
+ * Ohne `createElement` (minimaler Dokument-Stub) bleibt der Text als Ganzes.
+ * @param {Record<string, any>} elements
+ * @param {Array<{title: string, text: string}>} notes
+ * @param {Document | null} [doc]
+ * @returns {number}
+ */
+export function fillNotes(elements, notes, doc) {
+  const list = elements && elements.notesList;
+  const section = elements && elements.notes;
+  const items = Array.isArray(notes) ? notes : [];
+
+  if (list) {
+    if (doc && typeof doc.createElement === "function") {
+      list.textContent = "";
+      for (const note of items) {
+        const entry = doc.createElement("li");
+        if (note.title) {
+          const title = doc.createElement("b");
+          title.textContent = note.title;
+          entry.appendChild(title);
+          entry.appendChild(doc.createTextNode(" "));
+        }
+        entry.appendChild(doc.createTextNode(note.text));
+        list.appendChild(entry);
+      }
+    } else {
+      list.textContent = items.map((note) => `${note.title}: ${note.text}`).join(" ");
+    }
+  }
+  toggle(section, items.length === 0);
+  return items.length;
+}
+
+/**
  * Boot: Chrome füllen, Fallback-Panel schalten, Chart und Label-Overlay bauen
  * und die Fokus-Verdrahtung aufsetzen (FR-006, FR-007, NFR-007).
  * @param {Document | null} [doc]
@@ -167,6 +296,7 @@ export function boot(
     legendText: byId("legend-text"),
     legend: byId("legend"),
     notes: byId("notes"),
+    notesList: byId("notes-list"),
     chart: byId("chart"),
     labels: byId("chart-labels"),
     wrap: byId("chart-wrap"),
@@ -176,6 +306,7 @@ export function boot(
   };
 
   fillChrome(elements, describeChrome(budget, strings));
+  fillNotes(elements, describeNotes(budget, strings), doc);
 
   // Rider #5-A: der Boot-Pfad nutzt ausschliesslich `chartAvailable` aus
   // js/chart.js — inklusive `__echartsFailed` aus index.html.
@@ -185,10 +316,12 @@ export function boot(
 
   // #8 besitzt Fussnoten-Inhalt und -Sichtbarkeit: der Fokus merkt sich die
   // Sichtbarkeit beim Eintritt und stellt sie beim Rückweg wieder her.
-  let notesHiddenBeforeFocus = true;
+  let notesHiddenBeforeFocus = Boolean(elements.notes && elements.notes.hidden);
   let chart = null;
   let labels = null;
-  let model = buildModel(budget);
+  // TC-8.5: MWST-Bänder nennen die Offenheit aus BUDGET.footnotes im Tooltip.
+  const view = applyOpenness(budget, strings);
+  let model = buildModel(view);
 
   const focus = createFocusState((state) => {
     fillFocus(elements, describeFocus(state, strings));
@@ -199,7 +332,7 @@ export function boot(
     } else if (elements.notes) {
       elements.notes.hidden = notesHiddenBeforeFocus;
     }
-    model = buildModel(budget, state);
+    model = buildModel(view, state);
     if (labels) labels.update(model);
     if (chart) chart.render(model);
   });

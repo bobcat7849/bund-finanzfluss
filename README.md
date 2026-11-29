@@ -37,6 +37,6 @@ NFR-001: bei 10 Mbit/s und leerem Cache in höchstens 2 s interaktionsbereit. Di
 
 ## Status
 
-- Produktionsgerüst: statisches Skelett (`index.html`), Design-Tokens (`css/base.css`, `css/sankey.css`), ES-Module (`js/`) mit CDN-Fallback für ECharts; das Diagramm folgt mit [#1.4].
+- Produktionsgerüst: statisches Skelett (`index.html`), Design-Tokens (`css/base.css`, `css/sankey.css`), ES-Module (`js/`) mit CDN-Fallback für ECharts, Sankey-Chart, HTML-Label-Overlay mit Tooltips, Fokus-Modus sowie Legende und Fussnoten der Zweckbindungen aus `data/budget.js`.
 - UI-Prototyp validiert: Variante A «Voll-Sankey» (Branch `prototype/sankey-ui`) mit Fokus-Drilldown, zweckgebundenen Steuerflüssen und einheitlicher Label-Spalte links.
 - Umsetzung läuft über den Issue-Workflow in diesem Repo.

@@ -765,3 +765,398 @@ test("Rider #6-C (FR-001/NFR-004) Labels neben den Knotenspalten, rechts klickba
   assert.deepEqual(productionErrors(page), []);
   await page.close();
 });
+
+/* ---------- Legende, Bänder und Fussnoten (#8 / [#1.7]) ----------
+ * Testdesign: QA-Kommentar auf Issue #8 (TC-8.1…TC-8.6) mit dem
+ * Orchestrator-Entscheid zur Band-Zählung: 20 kuratierte Regeln → 18 gerenderte
+ * Band-Flüsse → 8 Ziel-Etiketten. Die Produktionsseite (index.html + BUDGET)
+ * ist die Prüffläche; das Modell dient als Orakel.
+ */
+
+async function backPoint(page) {
+  return page.evaluate(`(() => {
+    const rect = document.getElementById("back").getBoundingClientRect();
+    return { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 };
+  })()`);
+}
+
+/** Zwei Frames abwarten — die Label-Platzierung läuft nach `finished` im Frame. */
+async function settle(page) {
+  await page.evaluate(
+    `new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)))`,
+  );
+}
+
+async function hoverBand(page, name) {
+  await settle(page);
+  const point = await page.waitFor(labelPointExpression("band", name));
+  await page.move(5, 5);
+  await page.move(point.x, point.y);
+  return page.waitFor(`(() => {
+    const tip = document.getElementById("chart-tip");
+    if (tip.hidden) return null;
+    return {
+      text: tip.textContent,
+      links: [...tip.querySelectorAll("a[href]")].map((a) => a.getAttribute("href")),
+    };
+  })()`);
+}
+
+test("TC-8.2 (FR-012) 20 Regeln → 18 Band-Flüsse → 8 Etiketten, ohne Doppelzählung", async () => {
+  const page = await openPage(browser, PROD, { width: 1440, height: 900 });
+  await page.waitFor(PROD_READY);
+
+  const stats = await page.evaluate(`(async () => {
+    const { buildModel } = await import("/js/model.js");
+    const model = buildModel(BUDGET);
+    const kindOf = (id) => (model.nodes.find((node) => node.id === id) || {}).kind || null;
+    const bandEdges = model.edges.filter((edge) => edge.kind === "band");
+    return {
+      rules: BUDGET.earmarks.length,
+      bands: model.bands.length,
+      bandEdges: bandEdges.length,
+      direct: bandEdges.every((edge) => kindOf(edge.source) === "income" &&
+        ["expense", "sonderrechnung"].includes(kindOf(edge.target))),
+      bandSum: bandEdges.reduce((sum, edge) => sum + edge.value, 0),
+      poolIn: model.edges
+        .filter((edge) => edge.kind === "pool" && edge.target === "bund")
+        .reduce((sum, edge) => sum + edge.value, 0),
+      income: BUDGET.totals.income,
+      earmarksTotal: BUDGET.earmarksTotal,
+      targets: [...new Set(model.labels.filter((label) => label.kind === "band")
+        .map((label) => label.target))].length,
+    };
+  })()`);
+
+  assert.equal(stats.rules, 20, "kuratierte Regeln im Datenartefakt");
+  assert.equal(stats.bands, 18, "Band-Flüsse im Modell");
+  assert.equal(stats.bandEdges, 18, "Band-Kanten im Modell");
+  assert.equal(stats.direct, true, "Band mit Zwischenknoten");
+  assert.equal(stats.targets, 8, "Ziel-Etiketten im Modell");
+
+  const pills = await page.waitFor(`document.querySelectorAll("#chart-labels .label--band").length`);
+  assert.equal(pills, 8, "Band-Etiketten im Overlay");
+
+  // Regression gegen Doppelzählung (Toleranz: Rundung je Kante).
+  assert.ok(
+    Math.abs(stats.poolIn - (stats.income - stats.earmarksTotal)) <= 0.1,
+    `Pool-Zufluss ${stats.poolIn} statt ${stats.income} − ${stats.earmarksTotal}`,
+  );
+  assert.ok(
+    Math.abs(stats.bandSum - stats.earmarksTotal) <= 0.1,
+    `Band-Summe ${stats.bandSum} statt ${stats.earmarksTotal}`,
+  );
+  assert.deepEqual(productionErrors(page), []);
+  await page.close();
+});
+
+test("TC-8.1 (FR-005) Legende: Betrag, Anteil, zwei Flussarten und Farbproben", async () => {
+  const page = await openPage(browser, PROD, { width: 1440, height: 900 });
+  await page.waitFor(PROD_READY);
+
+  const legend = await page.evaluate(`(() => {
+    const box = document.getElementById("legend");
+    const rect = box.getBoundingClientRect();
+    return {
+      visible: !box.hidden && rect.width > 0 && rect.height > 0,
+      text: document.getElementById("legend-text").textContent,
+      flow: document.getElementById("legend-flow").textContent,
+      bandGradient: getComputedStyle(document.querySelector(".legend__band")).backgroundImage,
+      poolColor: getComputedStyle(document.querySelector(".legend__pool")).backgroundColor,
+    };
+  })()`);
+
+  assert.equal(legend.visible, true, "Legende nicht sichtbar");
+  assert.match(legend.text, /24'736\.7 Mio\. CHF \(28\.2 % der Einnahmen\)/);
+  assert.match(legend.text, /am Bundespool vorbei/);
+  assert.match(legend.flow, /Grau: normaler Fluss über den Bundespool/);
+  assert.match(legend.flow, /Bernstein: zweckgebunden direkt zum Ziel/);
+  assert.match(legend.bandGradient, /rgb\(184, 121, 10\)|rgb\(173, 111, 5\)/);
+  assert.equal(legend.poolColor, "rgb(213, 222, 225)");
+
+  // 390 px (NFR-004): Legende bleibt sichtbar und nennt die Werte.
+  await page.viewport(390, 800);
+  await settle(page);
+  const mobile = await page.evaluate(`(() => {
+    const box = document.getElementById("legend");
+    const rect = box.getBoundingClientRect();
+    return {
+      visible: !box.hidden && rect.width > 0 && rect.height > 0,
+      text: document.getElementById("legend-text").textContent,
+      scrollWidth: document.documentElement.scrollWidth,
+      innerWidth: window.innerWidth,
+    };
+  })()`);
+  assert.equal(mobile.visible, true, "Legende bei 390 px nicht sichtbar");
+  assert.match(mobile.text, /24'736\.7 Mio\. CHF \(28\.2 % der Einnahmen\)/);
+  assert.ok(
+    mobile.scrollWidth <= mobile.innerWidth + 1,
+    `horizontaler Scroll bei 390 px: ${mobile.scrollWidth} > ${mobile.innerWidth}`,
+  );
+  assert.deepEqual(productionErrors(page), []);
+  await page.close();
+});
+
+test("TC-8.3 (FR-012) Fussnoten: vier Vermerke, Serafe ohne Band, im Fokus ausgeblendet", async () => {
+  const page = await openPage(browser, PROD, { width: 1440, height: 900 });
+  await page.waitFor(PROD_READY);
+
+  const notes = await page.waitFor(`(() => {
+    const section = document.getElementById("notes");
+    const list = document.getElementById("notes-list");
+    if (!section || section.hidden || !list || !list.textContent) return null;
+    const rect = section.getBoundingClientRect();
+    return {
+      visible: rect.width > 0 && rect.height > 0,
+      items: [...list.querySelectorAll("li")].map((li) => li.textContent),
+      serafeBand: [...document.querySelectorAll("#chart-labels .label--band")]
+        .some((el) => el.textContent.includes("Serafe")) ||
+        BUDGET.earmarks.some((rule) => /Serafe/i.test(rule.anchor + rule.purpose)),
+    };
+  })()`);
+
+  assert.equal(notes.visible, true, "Fussnoten-Block nicht sichtbar");
+  assert.equal(notes.items.length, 4, "vier Vermerke");
+  assert.match(notes.items[0], /10 Posten, zusammen 313\.0 Mio\. CHF/);
+  assert.match(notes.items[0], /Abwasserabgabe/);
+  assert.match(notes.items[0], /Mineralölsteuer Fluganteil/);
+  assert.match(notes.items[1], /1'467\.0 Mio\. CHF/);
+  assert.match(notes.items[1], /ausserhalb der Erfolgsrechnung/);
+  assert.match(notes.items[1], /kein Band/);
+  assert.match(notes.items[2], /Kontrolltotal 6'625\.0 Mio\. CHF/);
+  assert.match(notes.items[2], /dargestellt 6'575\.0 Mio\. CHF/);
+  assert.match(notes.items[2], /50\.0 Mio\. CHF bleiben offen ausgewiesen, nicht weggebucht/);
+  assert.match(notes.items[3], /2025: 0\.0 Mio\. CHF/);
+  assert.match(notes.items[3], /nicht in den NAF eingelegt/);
+  assert.equal(notes.serafeBand, false, "Serafe bekommt ein Band");
+
+  // Im Fokus ausgeblendet, beim Rückweg wieder sichtbar.
+  await clickLabel(page, "expense", "Verkehr");
+  await page.waitFor(`document.getElementById("notes").hidden === true`);
+  await page.waitFor(`document.getElementById("back").hidden === false`);
+  const back = await backPoint(page);
+  await page.click(back.x, back.y);
+  await page.waitFor(`document.getElementById("notes").hidden === false`);
+
+  // 390 px (NFR-004): Block bleibt sichtbar, kein horizontaler Scroll.
+  await page.viewport(390, 800);
+  await settle(page);
+  const mobile = await page.evaluate(`(() => {
+    const section = document.getElementById("notes");
+    const rect = section.getBoundingClientRect();
+    return {
+      visible: !section.hidden && rect.width > 0 && rect.height > 0,
+      text: document.getElementById("notes-list").textContent,
+      scrollWidth: document.documentElement.scrollWidth,
+      innerWidth: window.innerWidth,
+    };
+  })()`);
+  assert.equal(mobile.visible, true, "Fussnoten bei 390 px nicht sichtbar");
+  assert.match(mobile.text, /313\.0 Mio\. CHF/);
+  assert.match(mobile.text, /1'467\.0 Mio\. CHF/);
+  assert.ok(
+    mobile.scrollWidth <= mobile.innerWidth + 1,
+    `horizontaler Scroll bei 390 px: ${mobile.scrollWidth} > ${mobile.innerWidth}`,
+  );
+  assert.deepEqual(productionErrors(page), []);
+  await page.close();
+});
+
+test("TC-8.4 (FR-004/C-008) Band-Tooltips je Regel: Bindungsart, Betrag, Quelle, Rechtsgrund", async () => {
+  const page = await openPage(browser, PROD, { width: 1440, height: 900 });
+  await page.waitFor(PROD_READY);
+
+  const names = await page.evaluate(
+    `[...document.querySelectorAll("#chart-labels .label--band")].map((el) => el.dataset.name)`,
+  );
+  assert.ok(names.length >= 5, `zu wenige Band-Etiketten: ${names.length}`);
+
+  const seen = [];
+  for (const name of names) {
+    const tip = await hoverBand(page, name);
+    assert.match(tip.text, /Zweckbindung|Kantonsanteil/, name);
+    assert.match(tip.text, /Mio\. CHF/, name);
+    assert.match(tip.text, /Quelle:/, name);
+    assert.match(tip.text, /Rechtsgrund:/, name);
+    assert.ok(tip.links.length >= 2, `Quelle/Rechtsgrund fehlen: ${name}`);
+    for (const link of tip.links) assert.match(link, /^https:\/\//);
+    seen.push(tip);
+  }
+  await page.move(5, 5);
+
+  const texts = seen.map((tip) => tip.text).join("\n");
+  const links = seen.flatMap((tip) => tip.links);
+  assert.match(texts, /Kantonsanteil/, "keine Kantonsanteil-Regel belegt");
+  assert.ok(links.some((href) => href.includes("efv.admin.ch")), "kein Quellen-Link");
+  assert.ok(links.some((href) => href.includes("fedlex.admin.ch")), "kein Rechtsgrund-Link");
+  await page.close();
+});
+
+test("TC-8.5 (FR-012) MWST-Band-Tooltips nennen die Offenheit (50 Mio.)", async () => {
+  const page = await openPage(browser, PROD, { width: 1440, height: 900 });
+  await page.waitFor(PROD_READY);
+
+  for (const name of ["BIF", "Soziale Wohlfahrt"]) {
+    const tip = await hoverBand(page, name);
+    assert.match(tip.text, /MWST/, name);
+    assert.match(tip.text, /Offen ausgewiesen: 50\.0 Mio\. CHF/, name);
+    assert.match(tip.text, /Kontrolltotal 6'625\.0 Mio\. CHF/, name);
+    assert.match(tip.text, /nicht weggebucht/, name);
+  }
+  await page.move(5, 5);
+  await page.close();
+});
+
+test("TC-8.6 (FR-005) Fokus-Filterung: nur on-budget-Bänder mit Ziel im Aufgabengebiet", async () => {
+  const page = await openPage(browser, PROD, { width: 1440, height: 900 });
+  await page.waitFor(PROD_READY);
+
+  const expected = await page.evaluate(`(async () => {
+    const { buildModel } = await import("/js/model.js");
+    const model = buildModel(BUDGET, { side: "expense", name: "Verkehr" });
+    return {
+      bands: model.bands.map((band) => ({
+        anchor: band.anchor, target: band.target, zielArt: band.zielArt, amount: band.amount,
+      })),
+      labels: [...new Set(model.labels.filter((label) => label.kind === "band")
+        .map((label) => label.target))],
+    };
+  })()`);
+  assert.deepEqual(expected.bands, [
+    { anchor: "Übrige Verbrauchssteuern", target: "Verkehr", zielArt: "budget", amount: 1264 },
+  ]);
+  assert.deepEqual(expected.labels, ["Strassenverkehr"]);
+
+  await clickLabel(page, "expense", "Verkehr");
+  await page.waitFor(`document.getElementById("crumb").textContent.includes("Verkehr") &&
+    document.querySelectorAll("#chart-labels .label--band").length === 1`);
+  const focus = await page.evaluate(`(() => ({
+    pills: [...document.querySelectorAll("#chart-labels .label--band")].map((el) => el.dataset.name),
+    backHidden: document.getElementById("back").hidden,
+  }))()`);
+  assert.deepEqual(focus.pills, expected.labels);
+  assert.equal(focus.backHidden, false);
+
+  const tip = await hoverBand(page, "Strassenverkehr");
+  assert.match(tip.text, /1'264\.0 Mio\. CHF/);
+  assert.match(tip.text, /Mineralölsteuer/);
+
+  const back = await backPoint(page);
+  await page.click(back.x, back.y);
+  await page.waitFor(`document.getElementById("back").hidden === true`);
+
+  // Zweiter Fall: Soziale Wohlfahrt — nur Bänder mit diesem Ziel.
+  await clickLabel(page, "expense", "Soziale Wohlfahrt");
+  await page.waitFor(`document.getElementById("crumb").textContent.includes("Soziale Wohlfahrt")`);
+  const social = await page.evaluate(`(async () => {
+    const { buildModel } = await import("/js/model.js");
+    const model = buildModel(BUDGET, { side: "expense", name: "Soziale Wohlfahrt" });
+    return {
+      pills: [...document.querySelectorAll("#chart-labels .label--band")].map((el) => el.dataset.name),
+      expected: [...new Set(model.labels.filter((label) => label.kind === "band")
+        .map((label) => label.target))],
+      targets: model.bands.map((band) => band.target),
+      zielArten: model.bands.map((band) => band.zielArt),
+    };
+  })()`);
+  assert.deepEqual(social.pills.sort(), social.expected.sort());
+  assert.ok(
+    social.targets.every((target) => target === "Soziale Wohlfahrt"),
+    "fremdes Ziel im Fokus",
+  );
+  assert.ok(social.zielArten.every((art) => art === "budget"), "Sonderrechnungs-Band im Fokus");
+  assert.ok(!social.pills.includes("Netzzuschlag"), "Sonderrechnungs-Ziel im Fokus");
+  assert.deepEqual(productionErrors(page), []);
+  await page.close();
+});
+
+test("TC-8.3 (NFR-007) CDN-Ausfall: Legende und Fussnoten bleiben gefüllt", async () => {
+  const blocked = await startBrowser([
+    "--host-resolver-rules=MAP cdn.jsdelivr.net 127.0.0.1:9",
+  ]);
+  try {
+    const page = await openPage(blocked, PROD, { width: 390, height: 800 });
+    const view = await page.waitFor(`(() => {
+      const section = document.getElementById("notes");
+      const list = document.getElementById("notes-list");
+      const income = document.getElementById("kpi-income");
+      if (!section || !list || !list.textContent || income.textContent === "–") return null;
+      return {
+        failed: Boolean(window.__echartsFailed),
+        legend: document.getElementById("legend-text").textContent,
+        notesVisible: !section.hidden && section.getBoundingClientRect().height > 0,
+        notes: list.textContent,
+        scrollWidth: document.documentElement.scrollWidth,
+        innerWidth: window.innerWidth,
+      };
+    })()`);
+
+    assert.equal(view.failed, true, "__echartsFailed nicht gesetzt");
+    assert.match(view.legend, /24'736\.7 Mio\. CHF \(28\.2 % der Einnahmen\)/);
+    assert.equal(view.notesVisible, true, "Fussnoten bei CDN-Ausfall nicht sichtbar");
+    assert.match(view.notes, /313\.0 Mio\. CHF/);
+    assert.match(view.notes, /1'467\.0 Mio\. CHF/);
+    assert.ok(
+      view.scrollWidth <= view.innerWidth + 1,
+      `horizontaler Scroll bei 390 px: ${view.scrollWidth} > ${view.innerWidth}`,
+    );
+    await page.close();
+  } finally {
+    await blocked.close();
+  }
+});
+
+test("Rider #7/TC-8 (FR-006) Tastatur: Enter/Space öffnen den Fokus, Zurück führt zurück", async () => {
+  const page = await openPage(browser, PROD, { width: 1440, height: 900 });
+  await page.waitFor(PROD_READY);
+
+  const tabbable = await page.evaluate(`(() =>
+    [...document.querySelectorAll("#chart-labels .label")].filter((el) =>
+      el.getAttribute("tabindex") === "0" && el.getAttribute("role") === "button").length)()`);
+  assert.ok(tabbable > 0, "kein fokussierbares Label");
+
+  // Enter auf dem Verkehr-Label öffnet den Ausgaben-Fokus.
+  const focused = await page.evaluate(`(() => {
+    const el = [...document.querySelectorAll("#chart-labels .label--right")]
+      .find((item) => item.dataset.name === "Verkehr");
+    if (!el) return false;
+    el.focus();
+    return document.activeElement === el;
+  })()`);
+  assert.equal(focused, true, "Label nicht fokussierbar");
+  await page.key("Enter");
+  await page.waitFor(`document.getElementById("crumb").textContent.includes("Verkehr")`);
+  const entered = await page.evaluate(PROD_STATE);
+  assert.equal(entered.backHidden, false);
+  assert.match(entered.crumb, /^Ausgaben › Verkehr/);
+
+  // «← zurück» stellt die Gesamtansicht wieder her.
+  const back = await backPoint(page);
+  await page.click(back.x, back.y);
+  await page.waitFor(`document.getElementById("back").hidden === true`);
+  await page.waitFor(
+    `document.querySelector('#chart-labels .label--right[data-name="Verkehr"]') !== null`,
+  );
+  await settle(page);
+
+  // Leertaste auf einem Einnahmen-Label öffnet den Einnahmen-Fokus.
+  const incomeFocused = await page.evaluate(`(() => {
+    const el = [...document.querySelectorAll("#chart-labels .label--income")]
+      .find((item) => item.dataset.name === "Mehrwertsteuer");
+    if (!el) return false;
+    el.focus();
+    return document.activeElement === el;
+  })()`);
+  assert.equal(incomeFocused, true);
+  await page.key(" ");
+  await page.waitFor(
+    `document.getElementById("crumb").textContent.includes("Einnahmen › Mehrwertsteuer")`,
+  );
+  const income = await page.evaluate(PROD_STATE);
+  assert.equal(income.backHidden, false);
+  const incomeBack = await backPoint(page);
+  await page.click(incomeBack.x, incomeBack.y);
+  await page.waitFor(`document.getElementById("back").hidden === true`);
+  assert.deepEqual(productionErrors(page), []);
+  await page.close();
+});

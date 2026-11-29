@@ -248,6 +248,26 @@ class CDP {
     });
   }
 
+  /**
+   * Taste an das fokussierte Element senden (Tastaturpfad, FR-006).
+   * @param {string} key "Enter" | " " | "Escape" | "Tab"
+   */
+  async key(key) {
+    const text = key === "Enter" ? "\r" : key === " " ? " " : undefined;
+    const params = {
+      key,
+      code: key === " " ? "Space" : key,
+      windowsVirtualKeyCode: { Enter: 13, " ": 32, Escape: 27, Tab: 9 }[key] || 0,
+      nativeVirtualKeyCode: { Enter: 13, " ": 32, Escape: 27, Tab: 9 }[key] || 0,
+    };
+    await this.send("Input.dispatchKeyEvent", {
+      type: text ? "keyDown" : "rawKeyDown",
+      ...params,
+      ...(text ? { text } : {}),
+    });
+    await this.send("Input.dispatchKeyEvent", { type: "keyUp", ...params });
+  }
+
   consoleErrors() {
     const errors = [];
     for (const event of this.events) {

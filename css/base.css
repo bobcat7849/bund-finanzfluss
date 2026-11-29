@@ -161,12 +161,18 @@ button {
 
 .legend {
   display: flex;
-  align-items: flex-start;
-  gap: 10px;
+  flex-direction: column;
+  gap: 4px;
   padding: 2px 2px 10px;
   color: var(--muted);
   font-size: 0.75rem;
   line-height: 1.45;
+}
+
+.legend__item {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
 }
 
 .legend__band {
@@ -176,6 +182,16 @@ button {
   margin-top: 3px;
   border-radius: 2px;
   background: linear-gradient(90deg, var(--earmark-band-light), var(--earmark-band));
+}
+
+.legend__pool {
+  flex: 0 0 auto;
+  width: 30px;
+  height: 10px;
+  margin-top: 3px;
+  border: 1px solid var(--muted);
+  border-radius: 2px;
+  background: var(--rule);
 }
 
 .legend b {
@@ -210,6 +226,11 @@ button {
 
 .notes li + li {
   margin-top: 2px;
+}
+
+.notes b {
+  color: var(--ink);
+  font-weight: 600;
 }
 
 /* ---------- Fusszeile mit Quellenzeile (FR-002, C-008) ---------- */

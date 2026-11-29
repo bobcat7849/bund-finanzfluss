@@ -80,6 +80,20 @@ export const STRINGS = Object.freeze({
   legend: (total, income) =>
     `${mio(total)} (${percent(total, income)} der Einnahmen) fliessen gebunden direkt an ihre Zwecke – am Bundespool vorbei. Quellen in den Tooltips.`,
 
+  /**
+   * Fussnoten der Zweckbindungen aus `BUDGET.footnotes` (FR-012): kleine
+   * Zwecke, Serafe off-budget, MWST-Offenheit, Mineralöl-Grundsteuer.
+   */
+  notes: Object.freeze({
+    small: (count, total, items) => `${count} Posten, zusammen ${mio(total)}: ${items}.`,
+    smallItem: (purpose, target, amount) =>
+      `${purpose} ${mio(amount)}${target ? ` (${target})` : ""}`,
+    offBudget: (amount, note) => `${mio(amount)}: ${note}`,
+    openness: (controlTotal, components, open) =>
+      `Kontrolltotal ${mio(controlTotal)}, dargestellt ${mio(components)} — ${mio(open)} bleiben offen ausgewiesen, nicht weggebucht.`,
+    zeroPaid: (year, amount, note) => `${year}: ${mio(amount)}. ${note}`,
+  }),
+
   tooltip: Object.freeze({
     /** @param {number} value @param {number} total @param {"income"|"expense"|"bund"} side */
     share: (value, total, side) => `${percent(value, total)} ${shareSide(side)}`,
@@ -94,6 +108,8 @@ export const STRINGS = Object.freeze({
       `${base} ${mio(value)}${Number.isFinite(baseValue) ? ` (${percent(value, baseValue)})` : ""} · ${ruleText}`,
     source: "Quelle",
     legal: "Rechtsgrund",
+    openness: (open, controlTotal, components) =>
+      `Offen ausgewiesen: ${mio(open)} (Kontrolltotal ${mio(controlTotal)}, dargestellt ${mio(components)}; nicht weggebucht)`,
     link: (source, target) => `${source} → ${target}`,
     bund: (income, expenses, earmarked) =>
       `Einnahmen ${mio(income)} · Ausgaben ${mio(expenses)} · davon zweckgebunden ${mio(earmarked)}`,

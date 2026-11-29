@@ -18,9 +18,10 @@ Branch prototype/sankey-ui) hat das Overlay-Muster bereits demonstriert.
 
 ECharts (per CDN, Version exakt gepinnt, derzeit 5.5.1) rendert ausschliesslich Knoten,
 Flüsse und Geometrie. Sämtliche Beschriftung — Einnahmen-Spalte, Band-Labels, Ausgaben-Labels —
-sowie alle Tooltips und Klick-Ziele leben in einer HTML-Overlay-Schicht (`js/labels.js`,
+sowie alle Tooltips und Klick-Ziele der Labels leben in einer HTML-Overlay-Schicht (`js/labels.js`,
 `js/tooltips.js`), die ihre Positionen aus der berechneten ECharts-Layout-Geometrie ableitet
-(`finished`-Event, `getGraph()`, `getItemLayout`, `layoutInfo`). Die Interaktion wird
+(`finished`-Event, `getGraph()`, `getItemLayout`, `layoutInfo`). Einziger Canvas-Klick:
+der zentrale Bund-Knoten als «zurück»-Ziel des Fokus-Modus (FR-006). Die Interaktion wird
 Overlay-first geführt; der Canvas liefert Geometrie und Fluss-Darstellung. Fällt das CDN aus,
 bleiben die statischen Kopfzahlen, Legende und Fusszeile sichtbar (NFR-007).
 

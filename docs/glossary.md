@@ -10,5 +10,6 @@
 | Staatsrechnung | Die Abrechnung des Bundes über ein abgeschlossenes Jahr; alleinige Datenbasis der Seite, veröffentlicht jeweils im März des Folgejahres. | |
 | Voranschlag | Das vom Parlament genehmigte Budget für ein kommendes Jahr, veröffentlicht jeweils im August; in der CSV enthalten, in v1 nicht dargestellt. | |
 | Bundespool | Der allgemeine Haushalt des Bundes, in dem ungebundene Einnahmen zusammenfliessen und über den frei verfügt wird; im Diagramm der mittlere Bund-Knoten. Gebundene Einnahmen fliessen an ihm vorbei. | Bund-Pool |
+| Sonderrechnung | Sonderrechnung oder Spezialfinanzierung ausserhalb der Erfolgsrechnung des Bundes (z. B. Nationalstrassen- und Bahninfrastrukturfonds, Netzzuschlagsfonds); ihr Zielknoten steht im Diagramm ausserhalb des Ausgaben-Totals und ist im Tooltip entsprechend vermerkt. | Spezialfonds (unspezifisch) |
 | Besucher/in | Person der Öffentlichkeit, die die Seite ohne Anmeldung liest; einzige Rolle der Oberfläche. | |
 | Betreuer/in | Person, die den Datenbuild ausführt, die Zweckbindungsregeln pflegt und die Veröffentlichung anstösst; keine Rolle der Oberfläche. | |

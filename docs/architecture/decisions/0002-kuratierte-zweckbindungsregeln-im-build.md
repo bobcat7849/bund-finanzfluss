@@ -16,7 +16,7 @@ verlangen, dass veraltete Namen früh und hart erkannt werden.
 
 ## Decision
 
-Die 19 Bandregeln der Staatsrechnung 2025 (14 recherchierte gemäss docs/earmarks.md plus
+Die 20 Bandregeln der Staatsrechnung 2025 (14 recherchierte gemäss docs/earmarks.md plus
 5 bestätigte Prototyp-Regeln) stehen als kuratierte Datentabelle in scripts/build_data.py.
 Je Regel: Ankerknoten (sichtbarer Einnahme-Knoten), Basis-CSV-Zeile, Betrag, Bindungsart,
 Regeltext, Zweck-Label, Ziel als «Gruppe › Kind», Quelle mit URL, Rechtsgrund mit URL.

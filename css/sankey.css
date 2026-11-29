@@ -6,18 +6,17 @@
   position: relative;
   display: flex;
   flex: 1 1 auto;
-  /* Hoch genug für die Einnahmen-Spalte (27 Pillen im 15-px-Raster), aber
-     nie tiefer als der Falz: Rider #6-C verlangt klickbare Knotenspalten
-     ohne Scrollen. Engere Viewports compressiont das Raster über
-     stackLabels (js/labels.js). */
-  min-height: clamp(320px, calc(100vh - 340px), 560px);
+  /* Bewusst hoch: die Band-Etiketten brauchen ein 14-px-Raster über die ganze
+     Einnahmen-Spalte, und die Pillen-Gruppen der untersten Knoten brauchen
+     ~42 px Pitch (28 px Gruppe + 14 px Abstand) — die Seite scrollt dafür. */
+  min-height: 1000px;
 }
 
 .chart {
   flex: 1 1 auto;
   width: 100%;
   min-width: 0;
-  min-height: clamp(320px, calc(100vh - 340px), 560px);
+  min-height: 1000px;
   border: 1px solid var(--rule);
   border-radius: 4px;
   background: var(--panel);

@@ -37,7 +37,7 @@ NFR-001: bei 10 Mbit/s und leerem Cache in höchstens 2 s interaktionsbereit. Di
 
 ## Geräte- und Browserpass (NFR-003/004/005/006)
 
-Automatisiert (`node --test`, headless Chromium): 390/800 px ohne horizontalen Scroll, Touch-Tooltip-then-Focus, Tooltips bei Tastaturfokus/Esc/Aussenklick, 200 % Zoom und ein Kontrast-Audit aus den effektiven Computed Styles. Fehlwerte lassen die Suite scheitern.
+Manueller Pass (die Chromium-Akzeptanzsuite wurde auf Wunsch entfernt): 390/800 px ohne horizontalen Scroll, Touch-Tooltip-then-Focus, Tooltips bei Tastaturfokus/Esc/Aussenklick, 200 % Zoom und ein Kontrast-Audit aus den effektiven Computed Styles. Automatisiert bleiben nur die Unit-Tests (`node --test js tests/structure.test.mjs`).
 
 Kontrast (gemessen, WCAG 2.1 AA):
 

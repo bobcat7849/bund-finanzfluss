@@ -24,7 +24,7 @@ import { STRINGS } from "./strings.js";
 import { bandTooltip, nodeTooltip } from "./tooltips.js";
 
 /** Minimaler vertikaler Abstand zweier Labels derselben Spalte (px). */
-export const LABEL_STEP = 15;
+export const LABEL_STEP = 14;
 /** Engerer Schritt im Mobil-Modus (kleinere Schrift, NFR-004). */
 export const NARROW_LABEL_STEP = 14;
 /** Oberer Rand der Label-Fläche (px). */
@@ -533,6 +533,8 @@ export function createLabels(options) {
       span.style.top = `${entry.y}px`;
       span.style.maxWidth = `${pillMax}px`;
       container.appendChild(span);
+      // Einnahmen-Spalte rechtsbündig: das Textende zeigt auf die Knotenspalte.
+      span.style.left = `${LABEL_MARGIN + pillMax - span.offsetWidth}px`;
     }
 
     const placedRight = stackLabels(right, { step, minY: LABEL_TOP, maxY });

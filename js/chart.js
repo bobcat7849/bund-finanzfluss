@@ -173,9 +173,22 @@ function balanceCenter(data, links) {
 }
 
 /**
+ * Knotenabstand der Sankey-Spalten (px): wächst mit der Chart-Höhe, damit die
+ * Band-Etiketten ihrer Anker mir kleinerem Ausgleich folgen können. Ohne
+ * Messung (Tests, jsdom) bleibt das bisherige Mobile-Mass 16.
+ * @param {number} [height] Chart-Höhe in px
+ * @returns {number}
+ */
+export function nodeGapFor(height) {
+  if (!Number.isFinite(height) || height <= 32) return 16;
+  return Math.round(Math.min(36, Math.max(16, ((height - 16) * 0.62) / 18)));
+}
+
+/**
  * ECharts-Option einer Ansicht (FR-001, FR-006); rein und ohne DOM.
  * @param {Record<string, any> | null} modelView View-Modell aus js/model.js
- * @param {{width?: number}} [options] Chart-Breite für die Label-Ränder
+ * @param {{width?: number, height?: number}} [options] Chart-Mass für die
+ *   Label-Ränder und den Knotenabstand
  * @returns {Record<string, any> | null}
  */
 export function buildOptions(modelView, options = {}) {
@@ -195,11 +208,11 @@ export function buildOptions(modelView, options = {}) {
         layoutIterations: 24,
         nodeAlign: "justify",
         nodeWidth: 14,
-        nodeGap: 16,
+        nodeGap: nodeGapFor(Number(options.height) || 0),
         left: gutter,
         right: gutter,
         top: 8,
-        bottom: 8,
+        bottom: 24,
         draggable: false,
         emphasis: { focus: "adjacency", label: { show: false } },
         label: { show: false },
@@ -322,7 +335,8 @@ export function createChart(element, modelView, options = {}) {
     model = next;
     track(next);
     const width = Number(element.clientWidth) || 0;
-    const option = buildOptions(next, { width });
+    const height = Number(element.clientHeight) || 0;
+    const option = buildOptions(next, { width, height });
     if (option) instance.setOption(option, { notMerge: true });
   }
 

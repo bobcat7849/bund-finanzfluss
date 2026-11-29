@@ -15,6 +15,7 @@ import {
   chartAvailable,
   clickAction,
   createChart,
+  nodeGapFor,
 } from "./chart.js";
 import { buildModel } from "./model.js";
 import { round1 } from "./format.js";
@@ -595,4 +596,13 @@ test("Palette spiegelt die CSS-Tokens aus css/base.css (NFR-006)", () => {
   assert.equal(PALETTE.expense, token("muted"));
   assert.equal(PALETTE.band, token("earmark-band"));
   assert.equal(PALETTE.link, token("flow"));
+});
+
+test("nodeGapFor: Abstand wächst mit der Höhe, Mobile-Mass bleibt (FR-001)", () => {
+  assert.equal(nodeGapFor(null), 16, "ohne Messung");
+  assert.equal(nodeGapFor(0), 16, "Höhe 0");
+  assert.equal(nodeGapFor(380), 16, "Mobile-Fall wie bisher");
+  assert.equal(nodeGapFor(800), 27);
+  assert.equal(nodeGapFor(2000), 36, "Obergrenze");
+  assert.equal(nodeGapFor(200), 16, "Untergrenze");
 });

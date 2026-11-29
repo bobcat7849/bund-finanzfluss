@@ -1,0 +1,353 @@
+/**
+ * Chart-Schicht (#5 / [#1.4]): ECharts-Bootstrap und Optionsaufbau —
+ * FR-001, FR-006, NFR-001, NFR-007, C-004, C-005 (ADR-0001).
+ *
+ * `buildOptions` ist rein: es liest nur das View-Modell aus js/model.js
+ * (Schema v2, [#1.3]) und liefert ein ECharts-Optionsobjekt. Die Canvas zeigt
+ * ausschliesslich Knoten und Flüsse — jedes ECharts-Label ist aus (C-005);
+ * beschriftet wird im HTML-Overlay ([#1.5]) über der Canvas.
+ * `createChart` kapselt die einzige Bibliotheks-Berührung: Init, `setOption`
+ * mit `notMerge`, Resize, `finished`/`highlight`/`downplay` und Klick-Weiter-
+ * leitung an die Fokus-Zustandsmaschine aus js/main.js (FR-006).
+ *
+ * ECharts 5.5.1 ist exakt gepinnt (C-004/ADR-0001): das Overlay liest interne
+ * Layout-Daten (`getGraph`, `getItemLayout`, `layoutInfo`); Upgrades nur mit
+ * Overlay-Regression.
+ */
+import { round1 } from "./format.js";
+
+export const ECHARTS_VERSION = "5.5.1";
+
+/**
+ * Farbsystem (C-005, NFR-006): die Werte spiegeln die CSS-Tokens aus
+ * css/base.css. [#1.8] justiert Kontraste hier und in den Tokens gemeinsam.
+ * Bernstein markiert ausschliesslich Zweckbindungs-Kanten (FR-005); der
+ * Restausgleich bleibt unsichtbar.
+ */
+export const PALETTE = Object.freeze({
+  income: "#14606e", // --accent
+  bund: "#0f242b", // --ink
+  expense: "#586a71", // --muted
+  rest: "#8a9a9e", // «Übrige Einnahmen»/Ausschnitt
+  band: "#ad6f05", // --earmark-band
+  link: "#d5dee1", // --rule
+});
+
+const NODE_COLORS = Object.freeze({
+  income: PALETTE.income,
+  bund: PALETTE.bund,
+  expense: PALETTE.expense,
+  residual: PALETTE.rest,
+  focus: PALETTE.income,
+  summary: PALETTE.expense,
+  hidden: PALETTE.rest,
+});
+
+const DEPTH_BY_SIDE = Object.freeze({ income: 0, center: 1, expense: 2 });
+const EPSILON = 0.05;
+
+/**
+ * Liegt die Chart-Bibliothek vor? Der `onerror`-Haken aus index.html setzt
+ * `__echartsFailed`; dann bleibt das Fallback-Panel stehen (NFR-007).
+ * @param {Record<string, any>} [scope]
+ * @returns {boolean}
+ */
+export function chartAvailable(scope = globalThis) {
+  if (!scope || scope.__echartsFailed) return false;
+  const echarts = scope.echarts;
+  return Boolean(echarts && typeof echarts.init === "function");
+}
+
+/**
+ * @param {Record<string, any>} node View-Modell-Knoten
+ * @returns {Record<string, any>}
+ */
+function nodeData(node) {
+  const hidden = node.kind === "hidden";
+  return {
+    name: node.id,
+    value: node.value,
+    depth: DEPTH_BY_SIDE[node.side] ?? 1,
+    kind: node.kind,
+    display: node.name,
+    node,
+    silent: hidden,
+    itemStyle: {
+      color: NODE_COLORS[node.kind] || PALETTE.expense,
+      borderWidth: 0,
+      opacity: hidden ? 0 : 1,
+    },
+    label: { show: false },
+  };
+}
+
+/**
+ * @param {Record<string, any>} edge View-Modell-Kante
+ * @returns {Record<string, any>}
+ */
+function edgeData(edge) {
+  const hidden = edge.kind === "hidden";
+  const band = edge.kind === "band";
+  return {
+    source: edge.source,
+    target: edge.target,
+    value: edge.value,
+    kind: edge.kind,
+    band: edge.band || null,
+    silent: hidden,
+    lineStyle: {
+      color: band ? PALETTE.band : PALETTE.link,
+      opacity: hidden ? 0 : band ? 0.8 : 0.45,
+      curveness: 0.5,
+    },
+  };
+}
+
+/**
+ * Restausgleich der Mitte (FR-007): Bund- und Fokus-Knoten halten Ein- und
+ * Ausgangssumme gleich. Fehlt im Modell ein Rest (etwa der Saldo der
+ * Gesamtansicht), kommt hier ein unsichtbarer Knoten samt unsichtbarer Kante
+ * dazu. Links und Senken der Aussen-Spalten bleiben unangetastet.
+ * @param {Array<Record<string, any>>} data
+ * @param {Array<Record<string, any>>} links
+ */
+function balanceCenter(data, links) {
+  const centers = data.filter((node) => node.kind === "bund" || node.kind === "focus");
+  if (!centers.length) return;
+
+  const inflow = new Map();
+  const outflow = new Map();
+  for (const link of links) {
+    outflow.set(link.source, round1((outflow.get(link.source) || 0) + link.value));
+    inflow.set(link.target, round1((inflow.get(link.target) || 0) + link.value));
+  }
+
+  for (const center of centers) {
+    const diff = round1((inflow.get(center.name) || 0) - (outflow.get(center.name) || 0));
+    if (Math.abs(diff) <= EPSILON) continue;
+    const restId = "hidden:rest:" + center.name;
+    data.push({
+      name: restId,
+      value: Math.abs(diff),
+      depth: diff > 0 ? 2 : 0,
+      kind: "hidden",
+      display: "",
+      silent: true,
+      itemStyle: { color: PALETTE.rest, borderWidth: 0, opacity: 0 },
+      label: { show: false },
+    });
+    links.push({
+      source: diff > 0 ? center.name : restId,
+      target: diff > 0 ? restId : center.name,
+      value: Math.abs(diff),
+      kind: "hidden",
+      silent: true,
+      lineStyle: { color: PALETTE.rest, opacity: 0, curveness: 0.5 },
+    });
+  }
+}
+
+/**
+ * ECharts-Option einer Ansicht (FR-001, FR-006); rein und ohne DOM.
+ * @param {Record<string, any> | null} modelView View-Modell aus js/model.js
+ * @returns {Record<string, any> | null}
+ */
+export function buildOptions(modelView) {
+  if (!modelView || !Array.isArray(modelView.nodes) || !modelView.nodes.length) return null;
+
+  const data = modelView.nodes.map(nodeData);
+  const links = (modelView.edges || []).map(edgeData);
+  balanceCenter(data, links);
+
+  return {
+    animation: false,
+    tooltip: { show: false },
+    series: [
+      {
+        type: "sankey",
+        layoutIterations: 24,
+        nodeAlign: "justify",
+        nodeWidth: 14,
+        nodeGap: 12,
+        left: 24,
+        right: 24,
+        top: 8,
+        bottom: 8,
+        draggable: false,
+        emphasis: { focus: "adjacency", label: { show: false } },
+        label: { show: false },
+        lineStyle: { color: PALETTE.link, opacity: 0.45, curveness: 0.5 },
+        data,
+        links,
+      },
+    ],
+  };
+}
+
+/**
+ * Klick-Ziel eines Knotens für die Fokus-Zustandsmaschine (FR-006):
+ * Bund-/Fokus-Knoten führt zurück, Einnahmen und Ausgaben öffnen den Fokus
+ * mit Ausschnitt-Angabe (FR-007). Rest, Ausschnitt und Unsichtbares: nichts.
+ * @param {Record<string, any> | null} node View-Modell-Knoten
+ * @param {{income?: number, expenses?: number}} [totals]
+ * @returns {{type: "leave"} | {type: "enter", side: "income"|"expense", name: string, extra: {value: number, total: number|undefined}} | null}
+ */
+export function clickAction(node, totals = {}) {
+  if (!node) return null;
+  if (node.kind === "bund" || node.kind === "focus") return { type: "leave" };
+  let side = null;
+  if (node.kind === "income" || node.kind === "residual") side = "income";
+  if (node.kind === "expense") side = "expense";
+  if (!side) return null;
+  return {
+    type: "enter",
+    side,
+    name: node.name,
+    extra: { value: node.value, total: side === "expense" ? totals.expenses : totals.income },
+  };
+}
+
+/**
+ * @param {Record<string, any> | null} params ECharts-Event
+ * @returns {Record<string, any> | null}
+ */
+function hoverTarget(params) {
+  if (!params || !params.data) return null;
+  if (params.dataType === "node") {
+    return { type: "node", id: params.data.name, node: params.data.node };
+  }
+  if (params.dataType === "edge") {
+    return {
+      type: "edge",
+      id: params.data.source + "→" + params.data.target,
+      source: params.data.source,
+      target: params.data.target,
+      band: params.data.band || null,
+    };
+  }
+  return null;
+}
+
+/**
+ * Bootstrap und Steuerung der Chart-Instanz. Ohne Bibliothek (oder mit
+ * gesetztem `__echartsFailed`) bleibt das Fallback-Panel stehen und die
+ * Funktion liefert `null` (NFR-007).
+ *
+ * @param {any} element Chart-Container (#chart)
+ * @param {Record<string, any> | null} modelView View-Modell aus js/model.js
+ * @param {{
+ *   scope?: Record<string, any>,
+ *   focus?: {enter(side: "income"|"expense", name: string, extra?: Record<string, any>): any, leave(): any},
+ *   onHighlight?: (target: Record<string, any>) => void,
+ *   onDownplay?: (target: Record<string, any> | null) => void,
+ *   onSelect?: (action: Record<string, any> | null, node: Record<string, any>) => void,
+ *   onFinished?: (modelView: Record<string, any> | null) => void,
+ * }} [options]
+ * @returns {Record<string, any> | null}
+ */
+export function createChart(element, modelView, options = {}) {
+  const scope = options.scope || globalThis;
+  if (!element || !chartAvailable(scope)) return null;
+
+  const instance = scope.echarts.init(element, null, { renderer: "canvas" });
+  const hooks = options;
+  const index = new Map();
+  let model = null;
+
+  /**
+   * @param {Record<string, any> | null} next
+   */
+  function track(next) {
+    index.clear();
+    const nodes = next && Array.isArray(next.nodes) ? next.nodes : [];
+    nodes.forEach((node, position) => index.set(node.id, position));
+  }
+
+  /**
+   * @param {Record<string, any> | null} next
+   */
+  function render(next) {
+    model = next;
+    track(next);
+    const option = buildOptions(next);
+    if (option) instance.setOption(option, { notMerge: true });
+  }
+
+  function resize() {
+    instance.resize();
+  }
+
+  /** @param {Record<string, any>} params */
+  function onClick(params) {
+    if (!params || params.dataType !== "node") return;
+    const node = params.data.node || null;
+    const action = clickAction(node, (model && model.totals) || {});
+    if (action && hooks.focus) {
+      if (action.type === "leave") hooks.focus.leave();
+      else hooks.focus.enter(action.side, action.name, action.extra);
+    }
+    if (typeof hooks.onSelect === "function") hooks.onSelect(action, node);
+  }
+
+  /** @param {Record<string, any>} params */
+  function onOver(params) {
+    const target = hoverTarget(params);
+    if (target && typeof hooks.onHighlight === "function") hooks.onHighlight(target);
+  }
+
+  /** @param {Record<string, any>} params */
+  function onOut(params) {
+    if (typeof hooks.onDownplay === "function") hooks.onDownplay(hoverTarget(params));
+  }
+
+  function onFinished() {
+    if (typeof hooks.onFinished === "function") hooks.onFinished(model);
+  }
+
+  instance.on("click", onClick);
+  instance.on("mouseover", onOver);
+  instance.on("mouseout", onOut);
+  instance.on("finished", onFinished);
+
+  let observer = null;
+  if (typeof scope.ResizeObserver === "function") {
+    observer = new scope.ResizeObserver(resize);
+    observer.observe(element);
+  } else if (typeof scope.addEventListener === "function") {
+    scope.addEventListener("resize", resize);
+  }
+
+  render(modelView);
+
+  return {
+    instance,
+    /** @param {Record<string, any> | null} next */
+    render,
+    resize,
+    /**
+     * Canvas-Hover aus Richtung Label-Overlay ([#1.5]).
+     * @param {string} id Knoten-ID
+     */
+    highlight(id) {
+      const position = index.get(id);
+      if (position === undefined) return;
+      instance.dispatchAction({ type: "highlight", seriesIndex: 0, dataIndex: position });
+    },
+    /**
+     * @param {string} id Knoten-ID
+     */
+    downplay(id) {
+      const position = index.get(id);
+      if (position === undefined) return;
+      instance.dispatchAction({ type: "downplay", seriesIndex: 0, dataIndex: position });
+    },
+    destroy() {
+      for (const event of ["click", "mouseover", "mouseout", "finished"]) {
+        if (typeof instance.off === "function") instance.off(event);
+      }
+      if (observer) observer.disconnect();
+      else if (typeof scope.removeEventListener === "function") scope.removeEventListener("resize", resize);
+      if (typeof instance.dispose === "function") instance.dispose();
+    },
+  };
+}

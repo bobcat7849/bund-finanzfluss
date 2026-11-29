@@ -643,14 +643,27 @@ def check_rule_schema(number, rule):
             )
 
 
+def collect_bases(income_rows):
+    """FR-012: Basiszeilen nach Name einsammeln; doppelte Namen sind ein Fehler."""
+    bases = {}
+    for row in income_rows:
+        level = row["category_level"]
+        if level not in (str(INCOME_ITEM_LEVEL), str(INCOME_ITEM_LEVEL + 1)):
+            continue
+        name = row[f"category_level_{level}"]
+        if name in bases:
+            raise BuildError(
+                f"Basiszeile «{name}» doppelt im Topic «{TOPIC_INCOME}» "
+                f"({bases[name]} und {mio(row['value'])} Mio. CHF)"
+            )
+        bases[name] = mio(row["value"])
+    return bases
+
+
 def attach_earmarks(budget, rows):
     """FR-012: Anker, Basiszeile und Ziel jeder Regel hart prüfen."""
     income_rows = [row for row in rows if row["topic"] == TOPIC_INCOME]
-    bases = {
-        row[f"category_level_{row['category_level']}"]: mio(row["value"])
-        for row in income_rows
-        if row["category_level"] in (str(INCOME_ITEM_LEVEL), str(INCOME_ITEM_LEVEL + 1))
-    }
+    bases = collect_bases(income_rows)
     visible = {
         row[f"category_level_{row['category_level']}"]
         for row in income_rows

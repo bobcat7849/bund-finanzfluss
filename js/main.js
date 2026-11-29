@@ -12,7 +12,7 @@ import { STRINGS } from "./strings.js";
 
 /**
  * Liest die Datendatei: `window.BUDGET` (Test-Fixture) oder die globale
- * Konstante `BUDGET` aus data/budget.js (klassisches Script, Schema v1).
+ * Konstante `BUDGET` aus data/budget.js (klassisches Script, Schema v2 aus [#1.2]).
  * @param {Record<string, any>} [scope]
  * @returns {Record<string, any> | null}
  */

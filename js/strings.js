@@ -9,12 +9,35 @@ import { group, mio, percent } from "./format.js";
 const SOURCE_CITATION = "EFV, Bundesfinanzen – Gesamthaushalt";
 const UNIT = "Mio. CHF";
 
+const SIDE_NAMES = Object.freeze({
+  income: "Einnahmen",
+  expense: "Ausgaben",
+  bund: "Bund",
+});
+
+const SHARE_SIDES = Object.freeze({
+  income: "der Einnahmen",
+  expense: "der Ausgaben",
+  bund: "des Bundeshaushalts",
+});
+
 /**
- * @param {"income"|"expense"} side
+ * Nominativ-Name einer Seite (Brotkrume); unbekannte Arten fallen auf «Einnahmen» zurück.
+ * @param {"income"|"expense"|"bund"} side
  * @returns {string}
  */
 function sideLabel(side) {
-  return side === "expense" ? "Ausgaben" : "Einnahmen";
+  return SIDE_NAMES[side] || SIDE_NAMES.income;
+}
+
+/**
+ * Genitiv-Wendung für Anteils-Sätze (FR-004): «der Einnahmen», «der Ausgaben»,
+ * «des Bundeshaushalts» — ein Bund-Knoten behauptet nie «der Einnahmen».
+ * @param {"income"|"expense"|"bund"} side
+ * @returns {string}
+ */
+function shareSide(side) {
+  return SHARE_SIDES[side] || SHARE_SIDES.income;
 }
 
 export const STRINGS = Object.freeze({
@@ -58,8 +81,8 @@ export const STRINGS = Object.freeze({
     `${mio(total)} (${percent(total, income)} der Einnahmen) fliessen gebunden direkt an ihre Zwecke – am Bundespool vorbei. Quellen in den Tooltips.`,
 
   tooltip: Object.freeze({
-    /** @param {number} value @param {number} total @param {"income"|"expense"} side */
-    share: (value, total, side) => `${percent(value, total)} der ${sideLabel(side)}`,
+    /** @param {number} value @param {number} total @param {"income"|"expense"|"bund"} side */
+    share: (value, total, side) => `${percent(value, total)} ${shareSide(side)}`,
     earmarked: (items) => `davon zweckgebunden: ${items}`,
     earmarkItem: (value, purpose) => `${mio(value)} an ${purpose}`,
     residual: "Summe der übrigen Einnahmearten",

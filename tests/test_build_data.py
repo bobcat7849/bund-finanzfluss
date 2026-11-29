@@ -168,20 +168,26 @@ def write_csv(
                 add(
                     TOPIC_INCOME, [TOPIC_INCOME, "Laufende Einnahmen", group, leaf], 1.0
                 )
-        for group, value in groups:
-            add(TOPIC_INCOME, [TOPIC_INCOME, "Laufende Einnahmen", group], value)
-        group_sum = round(sum(value for _, value in groups), 4)
-        add(TOPIC_INCOME, [TOPIC_INCOME, "Laufende Einnahmen"], group_sum)
-        add(TOPIC_INCOME, [TOPIC_INCOME], round(group_sum + income_total_delta, 4))
+        if income:
+            for group, value in groups:
+                add(TOPIC_INCOME, [TOPIC_INCOME, "Laufende Einnahmen", group], value)
+            group_sum = round(sum(value for _, value in groups), 4)
+            add(TOPIC_INCOME, [TOPIC_INCOME, "Laufende Einnahmen"], group_sum)
+            add(TOPIC_INCOME, [TOPIC_INCOME], round(group_sum + income_total_delta, 4))
 
         expense_groups = []
-        for group, children in expenses.items():
-            for child, value in children.items():
-                add(TOPIC_EXPENSE, [TOPIC_EXPENSE, group, child], value)
-            expense_groups.append((group, round(sum(children.values()), 4)))
-        for group, value in expense_groups:
-            add(TOPIC_EXPENSE, [TOPIC_EXPENSE, group], value)
-        add(TOPIC_EXPENSE, [TOPIC_EXPENSE], round(sum(v for _, v in expense_groups), 4))
+        if expenses:
+            for group, children in expenses.items():
+                for child, value in children.items():
+                    add(TOPIC_EXPENSE, [TOPIC_EXPENSE, group, child], value)
+                expense_groups.append((group, round(sum(children.values()), 4)))
+            for group, value in expense_groups:
+                add(TOPIC_EXPENSE, [TOPIC_EXPENSE, group], value)
+            add(
+                TOPIC_EXPENSE,
+                [TOPIC_EXPENSE],
+                round(sum(v for _, v in expense_groups), 4),
+            )
 
         for bilanz_year in bilanz_years:
             if bilanz_year == year:
@@ -289,6 +295,12 @@ class TestExistenceChecks(BuildTestCase):
         del income["Fiskaleinnahmen"]["Übrige Verbrauchssteuern"]["Tabaksteuer"]
         self.assert_build_aborts(["Tabaksteuer", "Basiszeile"], income=income)
 
+    def test_tc_3_3_duplicate_base_aborts(self):
+        """FR-012: doppelter Basiszeilen-Name bricht ab statt still zu überschreiben."""
+        income = copy.deepcopy(INCOME)
+        income["Fiskaleinnahmen"]["Verkehrsabgaben"]["Tabaksteuer"] = 10.0
+        self.assert_build_aborts(["Tabaksteuer", "doppelt"], income=income)
+
     def test_tc_3_4_missing_anchor_aborts(self):
         income = copy.deepcopy(INCOME)
         items = income["Fiskaleinnahmen"]
@@ -336,10 +348,12 @@ class TestYearAndTopics(BuildTestCase):
         self.assertEqual(budget["meta"]["label"], "Staatsrechnung 2024")
 
     def test_tc_3_7_missing_income_topic_aborts(self):
-        self.assert_build_aborts(["Einnahmen"], income={})
+        self.assert_build_aborts(["Topic «Einnahmen» fehlt"], income={})
 
     def test_tc_3_7_missing_expense_topic_aborts(self):
-        self.assert_build_aborts(["Ausgaben nach Aufgabengebiet"], expenses={})
+        self.assert_build_aborts(
+            ["Topic «Ausgaben nach Aufgabengebiet» fehlt"], expenses={}
+        )
 
 
 class TestHappyPath(BuildTestCase):

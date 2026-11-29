@@ -29,6 +29,8 @@ Die Seite zeigt die letzte Staatsrechnung (FR-010, NFR-002). Nach beiden EFV-Pub
 
 Vor jedem Daten-Commit `data/budget.js` neu bauen und mit `git diff data/budget.js` prüfen.
 
+Beim Jahreswechsel zusätzlich den statischen Fusszeilen-Jahrgang in `index.html` (`#foot-source`) nachziehen — `js/main.js` überschreibt die Zeile beim Laden aus `meta`, der No-JS-Fallback muss aber zum Datenstand passen.
+
 ## Ladezeit-Audit
 
 NFR-001: bei 10 Mbit/s und leerem Cache in höchstens 2 s interaktionsbereit. Die Seite lädt eine gepinnte ECharts-Version vom CDN (5.5.1), keine blockierenden Assets, Systemfonts und nur eine Chart-Bibliothek. Die Messung (Lighthouse/DevTools, gedrosselt) ist ein einmaliger manueller Schritt vor dem Launch und wird bei jedem Daten-Refresh wiederholt.

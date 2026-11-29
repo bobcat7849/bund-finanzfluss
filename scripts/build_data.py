@@ -1,0 +1,765 @@
+#!/usr/bin/env python3
+"""Build data/budget.js from the EFV OGD CSV «Bundesfinanzen – Gesamthaushalt».
+
+Stdlib only (C-007), values in Mio. CHF (C-003). Implements FR-009 (Datenbuild),
+FR-010 (abgeleitetes Jahr), FR-011 (Summenprüfung), FR-012 (kuratierte
+Zweckbindungsregeln) und FR-013 (CSV-Stand prüfen).
+
+Der gezeigte Jahrgang wird aus der CSV **abgeleitet** (FR-010), nicht gepinnt:
+das letzte abgeschlossene Rechnungsjahr ist das jüngste Jahr, für das die CSV
+Bilanz-Zeilen enthält — Voranschlagsjahre haben keine Bilanz. Fehlt das Bilanz-
+Topic (z. B. in Test-Fixtures), gilt das jüngste Jahr mit Total-Zeilen beider
+Kern-Topics.
+
+Doppelzähl-Kontrakt (docs/earmarks.md): Die Regeln referenzieren ausschliesslich
+Steuerzeilen des Einnahmen-Topics (level 4/5). BIF-/NAF-Transferzeilen sind keine
+Einnahmen und werden nirgends verwendet — BIF-«Mineralölsteuer» 264 (Einlage des
+SFSV, Transfer), «Kantonsanteil Mineralölsteuer» 315 (steckt in den SFSV-
+Beiträgen), NAF-Kompensationsbeitrag Kantone 60 und BIF-Kantonsbeitrag 641
+(kantonales Geld). Die Regel «Mineralölsteuer Strassenanteil» nutzt deshalb die
+Einnahmen-Zeile «Mineralölsteuer» (4'433), nicht die BIF-Einlage.
+
+CSV-Pfad und Ausgabepfad sind injizierbar (CLI `--csv`/`--out`, Funktions-
+signatur `build(csv_path, out_path)`), damit Tests mit Fixture-CSVs laufen.
+"""
+
+import argparse
+import csv
+import json
+import sys
+from pathlib import Path
+from typing import Any
+
+ROOT = Path(__file__).resolve().parent.parent
+DEFAULT_CSV = ROOT / "data" / "raw" / "bundeshaushalt_de.csv"
+DEFAULT_OUT = ROOT / "data" / "budget.js"
+
+TOPIC_INCOME = "Einnahmen"
+TOPIC_EXPENSE = "Ausgaben nach Aufgabengebiet"
+TOPIC_BALANCE = "Bilanz"
+UNIT = "CHF"
+MILLION = 1_000_000
+
+# FR-011: Toleranz max(1 Mio. CHF, 0,1 %) — beide Richtungen.
+ABS_TOLERANCE = 1.0
+REL_TOLERANCE = 0.001
+
+REQUIRED_COLUMNS = {"topic", "unit", "year", "value", "category_level"} | {
+    f"category_level_{level}" for level in range(1, 9)
+}
+
+# Sichtbare Ebenen der Bäume: Einnahmen gruppiert nach level 3 (Kinder level 4),
+# Ausgaben gruppiert nach level 2 (Kinder level 3).
+INCOME_GROUP_LEVEL = 3
+INCOME_ITEM_LEVEL = 4
+EXPENSE_GROUP_LEVEL = 2
+EXPENSE_ITEM_LEVEL = 3
+
+BINDINGS = ("Zweckbindung", "Kantonsanteil")
+
+SPEZ = "EFV, Spezialfinanzierungen 2025 (SPEZ)"
+SPEZ_URL = "https://www.efv.admin.ch/dam/de/sd-web/yr-cd3WxLQn1/SPEZ%20F_DE.pdf"
+FINANZBERICHT = "EFV, Staatsrechnung 2025, Band 1B, Finanzbericht"
+FINANZBERICHT_URL = (
+    "https://www.efv.admin.ch/dam/de/sd-web/XLL9dGXACAmj/"
+    "SR%20-%20Band%20Ib%20Finanzbericht%20DE.pdf"
+)
+BV_URL = "https://www.fedlex.admin.ch/eli/cc/1999/404/de"
+
+
+def _rule(
+    anchor,
+    base,
+    amount,
+    binding,
+    rule,
+    purpose,
+    purpose_label,
+    expense_group,
+    expense_child,
+    note,
+    source,
+    source_url,
+    legal,
+    legal_url,
+):
+    return {
+        "anchor": anchor,
+        "base": base,
+        "amount": amount,
+        "binding": binding,
+        "rule": rule,
+        "purpose": purpose,
+        "purposeLabel": purpose_label,
+        "expenseGroup": expense_group,
+        "expenseChild": expense_child,
+        "note": note,
+        "source": source,
+        "sourceUrl": source_url,
+        "legal": legal,
+        "legalUrl": legal_url,
+    }
+
+
+# FR-012: 19 kuratierte Bandregeln (docs/earmarks.md), Rechnung 2025.
+# Feldschema je Regel: anchor (sichtbarer Einnahme-Knoten), base (exakte
+# CSV-Zeile), amount, binding, rule, purpose/purposeLabel, expenseGroup /
+# expenseChild (Gruppe › Kind im Ausgaben-Baum), note, source(+Url), legal(+Url).
+EARMARKS = [
+    # 14 recherchierte Zweckbindungen ≥ 100 Mio.
+    _rule(
+        anchor="Übrige Verbrauchssteuern",
+        base="Tabaksteuer",
+        amount=1932.0,
+        binding="Zweckbindung",
+        rule="100 % der Tabaksteuer an die AHV/IV",
+        purpose="AHV/IV",
+        purpose_label="AHV/IV (Tabaksteuer)",
+        expense_group="Soziale Wohlfahrt",
+        expense_child="Altersversicherung",
+        note="Die Tabaksteuer ist vollständig der AHV/IV zugewiesen.",
+        source=SPEZ,
+        source_url=SPEZ_URL,
+        legal="Art. 112 Abs. 5 BV; TabG",
+        legal_url=BV_URL,
+    ),
+    _rule(
+        anchor="Übrige Verbrauchssteuern",
+        base="Netzzuschlag",
+        amount=1228.0,
+        binding="Zweckbindung",
+        rule="Netzzuschlag vollständig in den Netzzuschlagsfonds",
+        purpose="Netzzuschlagsfonds",
+        purpose_label="Netzzuschlagsfonds (Netzzuschlag)",
+        expense_group="Wirtschaft",
+        expense_child="Energie",
+        note="Der Netzzuschlag finanziert den Netzzuschlagsfonds für erneuerbare Energien.",
+        source=SPEZ,
+        source_url=SPEZ_URL,
+        legal="EnG Art. 35, 37",
+        legal_url="https://www.fedlex.admin.ch/eli/cc/2017/762/de",
+    ),
+    _rule(
+        anchor="Lenkungsabgaben",
+        base="CO₂-Abgabe",
+        amount=1166.0,
+        binding="Zweckbindung",
+        rule="CO₂-Abgabe an Rückverteilung, Gebäudeprogramm und Technologiefonds",
+        purpose="Klima",
+        purpose_label="Rückverteilung, Gebäudeprogramm, Technologiefonds",
+        expense_group="Umwelt und Raumordnung",
+        expense_child="Umwelt",
+        note="Der grösste Teil der CO₂-Abgabe fliesst zurück an Haushalte und Wirtschaft.",
+        source=SPEZ,
+        source_url=SPEZ_URL,
+        legal="CO₂-Gesetz Art. 33a–36, 37b",
+        legal_url="https://www.fedlex.admin.ch/eli/cc/2012/855/de",
+    ),
+    _rule(
+        anchor="Mehrwertsteuer",
+        base="Mehrwertsteuer",
+        amount=1099.0,
+        binding="Zweckbindung",
+        rule="5 % des MWST-Satzes an Krankenversicherung und IPV",
+        purpose="Krankenversicherung / IPV",
+        purpose_label="Krankenversicherung / IPV (MWST 5 %)",
+        expense_group="Soziale Wohlfahrt",
+        expense_child="Krankenversicherung",
+        note="Der 5-Prozent-Satz der MWST ist für die Krankenversicherung und die Prämienverbilligung bestimmt.",
+        source=SPEZ,
+        source_url=SPEZ_URL,
+        legal="Art. 130 Abs. 4 BV",
+        legal_url=BV_URL,
+    ),
+    _rule(
+        anchor="Verkehrsabgaben",
+        base="Schwerverkehrsabgabe",
+        amount=774.0,
+        binding="Zweckbindung",
+        rule="LSVA-Anteil an den BIF (Schienenverkehr)",
+        purpose="BIF",
+        purpose_label="Bahninfrastruktur (LSVA)",
+        expense_group="Verkehr",
+        expense_child="Schienenverkehr und öffentlicher Verkehr",
+        note="Der Schienenanteil der LSVA speist den Bahninfrastrukturfonds.",
+        source=SPEZ,
+        source_url=SPEZ_URL,
+        legal="SVAG Art. 19 Abs. 2",
+        legal_url="https://www.fedlex.admin.ch/eli/cc/2000/552/de",
+    ),
+    _rule(
+        anchor="Mehrwertsteuer",
+        base="Mehrwertsteuer",
+        amount=758.0,
+        binding="Zweckbindung",
+        rule="0,1 Prozentpunkt der MWST an den BIF",
+        purpose="BIF",
+        purpose_label="Bahninfrastruktur (MWST 0,1 Prozentpunkt)",
+        expense_group="Verkehr",
+        expense_child="Schienenverkehr und öffentlicher Verkehr",
+        note="Der für den BIF reservierte MWST-Punkt speist die Bahninfrastruktur.",
+        source=SPEZ,
+        source_url=SPEZ_URL,
+        legal="Art. 130 Abs. 3bis, 87a Abs. 2 BV",
+        legal_url=BV_URL,
+    ),
+    _rule(
+        anchor="Verkehrsabgaben",
+        base="Schwerverkehrsabgabe",
+        amount=504.0,
+        binding="Kantonsanteil",
+        rule="⅓ der LSVA an die Kantone",
+        purpose="Kantone",
+        purpose_label="Kantonsanteil LSVA",
+        expense_group="Finanzen und Steuern",
+        expense_child="Anteile an Bundeseinnahmen",
+        note="Die Kantone erhalten einen Drittel der LSVA für ihre Strassenaufgaben.",
+        source=FINANZBERICHT,
+        source_url=FINANZBERICHT_URL,
+        legal="SVAG Art. 19 Abs. 1, 3–4",
+        legal_url="https://www.fedlex.admin.ch/eli/cc/2000/552/de",
+    ),
+    _rule(
+        anchor="Verkehrsabgaben",
+        base="Automobilsteuer",
+        amount=481.0,
+        binding="Zweckbindung",
+        rule="Automobilsteuer vollständig in den NAF",
+        purpose="NAF",
+        purpose_label="Nationalstrassen (Automobilsteuer)",
+        expense_group="Verkehr",
+        expense_child="Strassenverkehr",
+        note="Die Automobilsteuer ist dem Nationalstrassen- und Agglomerationsverkehrsfonds zugewiesen.",
+        source=SPEZ,
+        source_url=SPEZ_URL,
+        legal="Art. 86 Abs. 2b BV; AStG",
+        legal_url=BV_URL,
+    ),
+    _rule(
+        anchor="Verkehrsabgaben",
+        base="Nationalstrassenabgabe",
+        amount=402.0,
+        binding="Zweckbindung",
+        rule="Nationalstrassenabgabe vollständig in den NAF",
+        purpose="NAF",
+        purpose_label="Nationalstrassen (Nationalstrassenabgabe)",
+        expense_group="Verkehr",
+        expense_child="Strassenverkehr",
+        note="Die Vignette finanziert Bau und Unterhalt der Nationalstrassen über den NAF.",
+        source=SPEZ,
+        source_url=SPEZ_URL,
+        legal="Art. 85a, 86 Abs. 2a BV; NSAG",
+        legal_url=BV_URL,
+    ),
+    _rule(
+        anchor="Direkte Bundessteuer und Ergänzungssteuer",
+        base="Direkte Bundessteuer natürliche Personen",
+        amount=296.0,
+        binding="Zweckbindung",
+        rule="2 % der DBST natürlicher Personen an den BIF",
+        purpose="BIF",
+        purpose_label="Bahninfrastruktur (DBST 2 %)",
+        expense_group="Verkehr",
+        expense_child="Schienenverkehr und öffentlicher Verkehr",
+        note="Zwei Prozent der direkten Bundessteuer natürlicher Personen sind für den BIF bestimmt.",
+        source=SPEZ,
+        source_url=SPEZ_URL,
+        legal="Art. 87a Abs. 2c BV; BIFG",
+        legal_url=BV_URL,
+    ),
+    _rule(
+        anchor="Verkehrsabgaben",
+        base="Schwerverkehrsabgabe",
+        amount=234.0,
+        binding="Zweckbindung",
+        rule="LSVA-Anteil für ungedeckte Kosten des Strassenverkehrs (IPV)",
+        purpose="Krankenversicherung / IPV",
+        purpose_label="Unterdeckung Strassenverkehr (LSVA)",
+        expense_group="Soziale Wohlfahrt",
+        expense_child="Krankenversicherung",
+        note="Der Anteil deckt die ungedeckten Kosten des Strassenverkehrs und stützt die Prämienverbilligung.",
+        source=SPEZ,
+        source_url=SPEZ_URL,
+        legal="SVAG Art. 19 Abs. 2bis; Art. 130 Abs. 4 BV",
+        legal_url="https://www.fedlex.admin.ch/eli/cc/2000/552/de",
+    ),
+    _rule(
+        anchor="Übrige Verbrauchssteuern",
+        base="Spirituosensteuer",
+        amount=214.0,
+        binding="Zweckbindung",
+        rule="100 % der Spirituosensteuer an die AHV/IV",
+        purpose="AHV/IV",
+        purpose_label="AHV/IV (Spirituosensteuer)",
+        expense_group="Soziale Wohlfahrt",
+        expense_child="Altersversicherung",
+        note="Die Spirituosensteuer ist vollständig der AHV/IV zugewiesen.",
+        source=SPEZ,
+        source_url=SPEZ_URL,
+        legal="Art. 112 Abs. 5 BV; AlkG",
+        legal_url=BV_URL,
+    ),
+    _rule(
+        anchor="Lenkungsabgaben",
+        base="CO₂-Abgabe",
+        amount=120.0,
+        binding="Zweckbindung",
+        rule="CO₂-Sanktion für leichte Motorfahrzeuge in den NAF",
+        purpose="NAF",
+        purpose_label="Nationalstrassen (CO₂-Sanktion)",
+        expense_group="Verkehr",
+        expense_child="Strassenverkehr",
+        note="Für die Sanktion führt die OGD-CSV keine eigene Zeile; Basis ist die CO₂-Einnahme, der Betrag bleibt kuratiert.",
+        source=SPEZ,
+        source_url=SPEZ_URL,
+        legal="CO₂-Gesetz Art. 37",
+        legal_url="https://www.fedlex.admin.ch/eli/cc/2012/855/de",
+    ),
+    _rule(
+        anchor="Lenkungsabgaben",
+        base="Lenkungsabgabe VOC",
+        amount=108.0,
+        binding="Zweckbindung",
+        rule="VOC-/HEL-Lenkungsabgabe an die Rückverteilung",
+        purpose="Klima",
+        purpose_label="Rückverteilung (Lenkungsabgabe VOC/HEL)",
+        expense_group="Umwelt und Raumordnung",
+        expense_child="Umwelt",
+        note="Die Lenkungsabgabe auf VOC und Heizöl wird an die Bevölkerung zurückverteilt.",
+        source=SPEZ,
+        source_url=SPEZ_URL,
+        legal="USG Art. 35a, 35c",
+        legal_url=BV_URL,
+    ),
+    # 5 im Prototyp bestätigte Regeln.
+    _rule(
+        anchor="Mehrwertsteuer",
+        base="Mehrwertsteuer",
+        amount=4718.0,
+        binding="Zweckbindung",
+        rule="1,4 Prozentpunkte der MWST an die AHV",
+        purpose="AHV",
+        purpose_label="AHV (MWST)",
+        expense_group="Soziale Wohlfahrt",
+        expense_child="Altersversicherung",
+        note="1,4 Prozentpunkte der MWST sind für die AHV bestimmt (1,0 seit 2000, 0,4 aus AHV 21).",
+        source=SPEZ,
+        source_url=SPEZ_URL,
+        legal="Art. 130 Abs. 3 BV; AHVG Art. 103",
+        legal_url=BV_URL,
+    ),
+    _rule(
+        anchor="Spielbankenabgabe",
+        base="Spielbankenabgabe",
+        amount=351.7,
+        binding="Zweckbindung",
+        rule="100 % der Spielbankenabgabe an die AHV",
+        purpose="AHV",
+        purpose_label="AHV (Spielbankenabgabe)",
+        expense_group="Soziale Wohlfahrt",
+        expense_child="Altersversicherung",
+        note="Die Abgabe geht an den AHV-Ausgleichsfonds; Kantonsanteile der B-Spielbanken laufen ausserhalb dieser Rechnung.",
+        source=SPEZ,
+        source_url=SPEZ_URL,
+        legal="Art. 106 BV; Art. 119 BGS",
+        legal_url="https://www.fedlex.admin.ch/eli/cc/2018/795/de",
+    ),
+    _rule(
+        anchor="Verrechnungssteuer",
+        base="Verrechnungssteuer",
+        amount=597.0,
+        binding="Kantonsanteil",
+        rule="10 % des Reinertrags an die Kantone",
+        purpose="Kantone",
+        purpose_label="Kantone (Verrechnungssteuer)",
+        expense_group="Finanzen und Steuern",
+        expense_child="Anteile an Bundeseinnahmen",
+        note="Der Kantonsanteil an der Verrechnungssteuer beträgt 10 %.",
+        source=FINANZBERICHT,
+        source_url=FINANZBERICHT_URL,
+        legal="Art. 2 VStG",
+        legal_url="https://www.fedlex.admin.ch/eli/cc/1966/371_385_384/de",
+    ),
+    _rule(
+        anchor="Direkte Bundessteuer und Ergänzungssteuer",
+        base="Direkte Bundessteuer und Ergänzungssteuer",
+        amount=6818.0,
+        binding="Kantonsanteil",
+        rule="21,2 % des Rohertrags an die Kantone",
+        purpose="Kantone",
+        purpose_label="Kantone (DBST)",
+        expense_group="Finanzen und Steuern",
+        expense_child="Anteile an Bundeseinnahmen",
+        note="Der Kantonsanteil an der direkten Bundessteuer beträgt seit der Steuervorlage 17 (2020) 21,2 %.",
+        source=FINANZBERICHT,
+        source_url=FINANZBERICHT_URL,
+        legal="Art. 196 Abs. 1 DBG; Art. 128 Abs. 4 BV",
+        legal_url="https://www.fedlex.admin.ch/eli/cc/1991/1184_1184_1184/de",
+    ),
+    _rule(
+        anchor="Übrige Verbrauchssteuern",
+        base="Mineralölsteuer",
+        amount=2936.0,
+        binding="Zweckbindung",
+        rule="Strassenanteil der Mineralölsteuer an die Spezialfinanzierung Strassenverkehr",
+        purpose="Strassen",
+        purpose_label="Strassen (Mineralölsteuer)",
+        expense_group="Verkehr",
+        expense_child="Strassenverkehr",
+        note="60 % der Grundsteuer und 100 % des Zuschlags (SFSV 1'264 + NAF-Zuschlag 1'672); die 10-%-Grundsteuer für den NAF ist 2025 null.",
+        source=SPEZ,
+        source_url=SPEZ_URL,
+        legal="Art. 86 Abs. 3 BV; MinVG",
+        legal_url="https://www.fedlex.admin.ch/eli/cc/1985/834_834_834/de",
+    ),
+]
+
+RULE_FIELDS = (
+    "anchor",
+    "base",
+    "baseValue",
+    "amount",
+    "binding",
+    "rule",
+    "purpose",
+    "purposeLabel",
+    "expenseGroup",
+    "expenseChild",
+    "note",
+    "source",
+    "sourceUrl",
+    "legal",
+    "legalUrl",
+)
+
+# Fussnoten-Daten (FR-012): kleine Zweckbindungen, off-budget, Offenheiten, Nullposten.
+FOOTNOTES = [
+    {
+        "kind": "smallPurposes",
+        "title": "Kleine Zweckbindungen unter 100 Mio. CHF",
+        "total": 313.0,
+        "items": [
+            {
+                "purpose": "Mineralölsteuer Fluganteil",
+                "target": "Luftfahrt-Spezialfinanzierungen",
+                "amount": 46.0,
+            },
+            {"purpose": "Abwasserabgabe", "target": "Gewässerschutz", "amount": 66.0},
+            {
+                "purpose": "vorgezogene Entsorgungsgebühren (Batterien/Glas)",
+                "target": "Entsorgung",
+                "amount": 53.0,
+            },
+            {
+                "purpose": "Altlastenabgabe",
+                "target": "Altlastensanierung",
+                "amount": 50.0,
+            },
+            {"purpose": "Wehrpflichtersatz", "target": "Kantonsanteil", "amount": 31.0},
+            {"purpose": "LSVA", "target": "polizeiliche Kontrollen", "amount": 28.0},
+            {
+                "purpose": "Alkoholzehntel",
+                "target": "Kantone / Suchtprävention",
+                "amount": 24.0,
+            },
+            {
+                "purpose": "Tabakpräventionsfonds",
+                "target": "Tabakprävention",
+                "amount": 11.0,
+            },
+            {"purpose": "Schlachtabgabe", "target": "Viehabsatz", "amount": 3.0},
+            {
+                "purpose": "Konzessionsabgabe",
+                "target": "Medienforschung",
+                "amount": 1.0,
+            },
+        ],
+    },
+    {
+        "kind": "offBudget",
+        "title": "Serafe (Radio- und Fernsehabgabe)",
+        "amount": 1467.0,
+        "note": (
+            "Zweckgebunden, aber über Bilanzkonten ausserhalb der Erfolgsrechnung verbucht: "
+            "nicht Teil der Einnahmen und kein Band."
+        ),
+    },
+    {
+        "kind": "openness",
+        "title": "MWST-Zweckbindungen",
+        "controlTotal": 6625.0,
+        "components": 6575.0,
+        "open": 50.0,
+        "note": (
+            "EFV-Kontrolltotal 6'625 vs. Komponenten 4'718 + 1'099 + 758 = 6'575; "
+            "50 Mio. (0,8 %) bleiben offen ausgewiesen, nicht weggebucht."
+        ),
+    },
+    {
+        "kind": "zeroPaid",
+        "title": "Mineralölsteuer-Grundsteuer für den NAF",
+        "amount": 0.0,
+        "note": (
+            "Die 10 % der Grundsteuer waren 2024–2028 rechtlich vorgesehen, sind aber null — "
+            "aktuell nicht in den NAF eingelegt."
+        ),
+    },
+]
+
+
+class BuildError(RuntimeError):
+    """Harte Build-Prüfung fehlgeschlagen (FR-011/FR-012/FR-013)."""
+
+
+def mio(chf):
+    """CHF-Wert -> Mio. CHF, auf 0.1 gerundet (C-003)."""
+    return round(float(chf) / MILLION, 1)
+
+
+def tolerance(base):
+    """FR-011: Toleranz max(1 Mio. CHF, 0,1 %) für einen Summenvergleich."""
+    return max(ABS_TOLERANCE, abs(base) * REL_TOLERANCE)
+
+
+def load_chf_rows(csv_path):
+    """Alle CHF-Zeilen mit Wert; leere Werte und andere Einheiten entfallen."""
+    csv_path = Path(csv_path)
+    if not csv_path.is_file():
+        raise BuildError(f"CSV nicht gefunden: {csv_path}")
+    with csv_path.open(encoding="utf-8", newline="") as handle:
+        reader = csv.DictReader(handle)
+        missing = REQUIRED_COLUMNS - set(reader.fieldnames or ())
+        if missing:
+            raise BuildError(f"CSV-Spalten fehlen: {', '.join(sorted(missing))}")
+        rows = [row for row in reader if row["unit"] == UNIT and row["value"].strip()]
+    if not rows:
+        raise BuildError("CSV enthält keine CHF-Werte")
+    return rows
+
+
+def require_topics(rows):
+    """FR-013: beide Kern-Topics müssen vorhanden sein."""
+    topics = {row["topic"] for row in rows}
+    for topic in (TOPIC_INCOME, TOPIC_EXPENSE):
+        if topic not in topics:
+            raise BuildError(f"Topic «{topic}» fehlt in der CSV")
+
+
+def derive_year(rows):
+    """FR-010: letztes abgeschlossenes Rechnungsjahr aus der CSV ableiten."""
+    totals = {
+        topic: {
+            int(row["year"])
+            for row in rows
+            if row["topic"] == topic and row["category_level"] == "1"
+        }
+        for topic in (TOPIC_INCOME, TOPIC_EXPENSE)
+    }
+    complete = totals[TOPIC_INCOME] & totals[TOPIC_EXPENSE]
+    if not complete:
+        raise BuildError("CSV enthält kein Jahr mit Total-Zeilen beider Kern-Topics")
+    balance_years = {int(row["year"]) for row in rows if row["topic"] == TOPIC_BALANCE}
+    closed = balance_years & complete
+    if closed:
+        return max(closed)
+    return max(complete)
+
+
+def build_side(rows, topic, group_level, item_level):
+    """Baum {name, total, children:[{name,value,children?}]} einer Seite."""
+    side = [row for row in rows if row["topic"] == topic]
+    total_rows = [row for row in side if row["category_level"] == "1"]
+    if len(total_rows) != 1:
+        raise BuildError(
+            f"{topic}: genau eine Total-Zeile (level 1) erwartet, gefunden {len(total_rows)}"
+        )
+    total = mio(total_rows[0]["value"])
+
+    groups = []
+    index = {}
+    for row in side:
+        if row["category_level"] != str(group_level):
+            continue
+        name = row[f"category_level_{group_level}"]
+        if name in index:
+            raise BuildError(f"{topic}: Gruppe «{name}» doppelt vorhanden")
+        node = {"name": name, "value": mio(row["value"]), "children": []}
+        groups.append(node)
+        index[name] = node
+
+    for row in side:
+        if row["category_level"] != str(item_level):
+            continue
+        name = row[f"category_level_{item_level}"]
+        parent = row[f"category_level_{group_level}"]
+        if parent not in index:
+            raise BuildError(f"{topic}: «{name}» hat keine Gruppe «{parent}»")
+        index[parent]["children"].append({"name": name, "value": mio(row["value"])})
+
+    groups.sort(key=lambda node: node["value"], reverse=True)
+    for group in groups:
+        children = group["children"]
+        children.sort(key=lambda node: node["value"], reverse=True)
+        if not children:
+            del group["children"]
+            continue
+        child_sum = round(sum(child["value"] for child in children), 1)
+        limit = tolerance(group["value"])
+        if abs(child_sum - group["value"]) > limit:
+            raise BuildError(
+                f"{topic}: Gruppe «{group['name']}»: Kinder {child_sum} ≠ Gruppe "
+                f"{group['value']} Mio. CHF (Toleranz {limit:.1f})"
+            )
+
+    group_sum = round(sum(group["value"] for group in groups), 1)
+    limit = tolerance(total)
+    if abs(group_sum - total) > limit:
+        raise BuildError(
+            f"{topic}: Gruppen {group_sum} ≠ Total {total} Mio. CHF "
+            f"(Toleranz {limit:.1f})"
+        )
+
+    name = "Einnahmen" if topic == TOPIC_INCOME else "Ausgaben"
+    return {"name": name, "total": total, "children": groups}
+
+
+def check_rule_schema(number, rule):
+    """FR-012: jede Regel trägt das vollständige Schema."""
+    missing = [
+        field for field in RULE_FIELDS if field != "baseValue" and not rule.get(field)
+    ]
+    if missing:
+        raise BuildError(
+            f"Zweckbindungsregel {number}: Felder fehlen: {', '.join(missing)}"
+        )
+    if rule["binding"] not in BINDINGS:
+        raise BuildError(
+            f"Zweckbindungsregel {number}: Bindungsart «{rule['binding']}» unbekannt"
+        )
+    for field in ("sourceUrl", "legalUrl"):
+        if not rule[field].startswith("https://"):
+            raise BuildError(
+                f"Zweckbindungsregel {number}: {field} ist keine https-URL"
+            )
+
+
+def attach_earmarks(budget, rows):
+    """FR-012: Anker, Basiszeile und Ziel jeder Regel hart prüfen."""
+    income_rows = [row for row in rows if row["topic"] == TOPIC_INCOME]
+    bases = {
+        row[f"category_level_{row['category_level']}"]: mio(row["value"])
+        for row in income_rows
+        if row["category_level"] in (str(INCOME_ITEM_LEVEL), str(INCOME_ITEM_LEVEL + 1))
+    }
+    visible = {
+        row[f"category_level_{row['category_level']}"]
+        for row in income_rows
+        if row["category_level"] in (str(INCOME_GROUP_LEVEL), str(INCOME_ITEM_LEVEL))
+    }
+    targets = {
+        (group["name"], child["name"])
+        for group in budget["expenses"]["children"]
+        for child in group.get("children", [])
+    }
+
+    rules = []
+    for number, rule in enumerate(EARMARKS, start=1):
+        check_rule_schema(number, rule)
+        if rule["base"] not in bases:
+            raise BuildError(
+                f"Zweckbindungsregel {number}: Basiszeile «{rule['base']}» fehlt "
+                f"im Topic «{TOPIC_INCOME}»"
+            )
+        if rule["anchor"] not in visible:
+            raise BuildError(
+                f"Zweckbindungsregel {number}: Anker «{rule['anchor']}» ist kein "
+                f"sichtbarer Knoten im Topic «{TOPIC_INCOME}»"
+            )
+        target = (rule["expenseGroup"], rule["expenseChild"])
+        if target not in targets:
+            raise BuildError(
+                f"Zweckbindungsregel {number}: Ziel «{rule['expenseGroup']} › "
+                f"{rule['expenseChild']}» fehlt im Topic «{TOPIC_EXPENSE}»"
+            )
+        values = dict(rule)
+        values["baseValue"] = bases[rule["base"]]
+        rules.append({field: values[field] for field in RULE_FIELDS})
+
+    budget["earmarks"] = rules
+    budget["earmarksTotal"] = round(sum(rule["amount"] for rule in rules), 1)
+
+
+def build(csv_path, out_path):
+    """CSV -> budget.js schreiben; gibt das Budget-Dict zurück."""
+    rows = load_chf_rows(csv_path)
+    require_topics(rows)
+    year = derive_year(rows)
+    year_rows = [row for row in rows if int(row["year"]) == year]
+
+    income = build_side(year_rows, TOPIC_INCOME, INCOME_GROUP_LEVEL, INCOME_ITEM_LEVEL)
+    expenses = build_side(
+        year_rows, TOPIC_EXPENSE, EXPENSE_GROUP_LEVEL, EXPENSE_ITEM_LEVEL
+    )
+    saldo = round(income["total"] - expenses["total"], 1)
+
+    budget: dict[str, Any] = {
+        "meta": {
+            "year": year,
+            "label": f"Staatsrechnung {year}",
+            "source": "EFV, Bundesfinanzen – Gesamthaushalt (Open Government Data)",
+            "sourceUrl": "https://opendata.swiss/de/dataset/bundesfinanzen-gesamthaushalt",
+            "unit": "Mio. CHF",
+        },
+        "totals": {
+            "income": income["total"],
+            "expenses": expenses["total"],
+            "saldo": saldo,
+        },
+        "income": income,
+        "expenses": expenses,
+    }
+    attach_earmarks(budget, year_rows)
+    budget["footnotes"] = FOOTNOTES
+
+    write_output(budget, out_path, Path(csv_path).name)
+    return budget
+
+
+def write_output(budget, out_path, csv_name):
+    """Klassisches Skript mit `const BUDGET` — deterministisch bytegleich."""
+    out_path = Path(out_path)
+    out_path.parent.mkdir(parents=True, exist_ok=True)
+    text = (
+        f"// Automatisch erzeugt von scripts/build_data.py aus {csv_name}"
+        " – nicht von Hand bearbeiten.\n"
+        f"const BUDGET = {json.dumps(budget, ensure_ascii=False, indent=2)};\n"
+    )
+    with out_path.open("w", encoding="utf-8", newline="\n") as handle:
+        handle.write(text)
+
+
+def main(argv=None):
+    parser = argparse.ArgumentParser(
+        description="EFV-OGD-CSV -> data/budget.js (Mio. CHF, stdlib only)"
+    )
+    parser.add_argument("--csv", type=Path, default=DEFAULT_CSV, help="Eingabe-CSV")
+    parser.add_argument("--out", type=Path, default=DEFAULT_OUT, help="Ausgabe-JS")
+    args = parser.parse_args(argv)
+
+    try:
+        budget = build(args.csv, args.out)
+    except BuildError as exc:
+        print(f"Build abgebrochen: {exc}", file=sys.stderr)
+        return 1
+
+    totals = budget["totals"]
+    print(
+        f"wrote {args.out} — Einnahmen {totals['income']} / Ausgaben "
+        f"{totals['expenses']} / Saldo {totals['saldo']} Mio. CHF, "
+        f"{len(budget['earmarks'])} Zweckbindungen, Total {budget['earmarksTotal']} Mio."
+    )
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

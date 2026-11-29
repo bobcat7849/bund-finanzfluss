@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="de">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Bundeshaushalt – Wohin fliesst das Bundesgeld?</title>
+    <meta
+      name="description"
+      content="Sankey-Diagramm der EFV-Staatsrechnung: Einnahmen, Ausgaben und Saldo des Bundes."
+    />
+    <link rel="stylesheet" href="css/base.css" />
+    <link rel="stylesheet" href="css/sankey.css" />
+  </head>
+  <body>
+    <div class="page">
+      <header class="head">
+        <p class="eyebrow" id="eyebrow">Staatsrechnung</p>
+        <h1>Wohin fliesst das Bundesgeld?</h1>
+        <dl class="figures">
+          <div><dt>Einnahmen</dt><dd id="kpi-income">–</dd></div>
+          <div><dt>Ausgaben</dt><dd id="kpi-expenses">–</dd></div>
+          <div class="figures__saldo"><dt>Saldo</dt><dd id="kpi-saldo">–</dd></div>
+        </dl>
+      </header>
+
+      <nav class="bar" aria-label="Brotkrumen">
+        <span class="crumb" id="crumb">Ebene 1 · Aufgabengebiete und Einnahmearten</span>
+        <button class="back" id="back" type="button" hidden>← zurück</button>
+        <span class="hint" id="hint">Klick auf einen Knoten = Fokus</span>
+      </nav>
+
+      <p class="legend" id="legend">
+        <span class="legend__band" aria-hidden="true"></span>
+        <span>
+          <b>Gebundene Einnahmen:</b>
+          <span id="legend-text">werden per Gesetz direkt einem Zweck zugeführt – am Bundespool vorbei.</span>
+        </span>
+      </p>
+
+      <div class="chart-wrap" id="chart-wrap">
+        <div class="chart" id="chart" role="img" aria-label="Sankey-Diagramm des Bundeshaushalts"></div>
+        <div class="labels" id="chart-labels"></div>
+        <div class="tip" id="chart-tip" hidden></div>
+        <div class="chart-fallback" id="chart-fallback">
+          <p class="chart-fallback__title">Diagramm nicht verfügbar</p>
+          <p>
+            Die Darstellung braucht JavaScript und die Chart-Bibliothek ECharts vom CDN. Kopfzahlen,
+            Legende und Quellenangabe bleiben lesbar.
+          </p>
+        </div>
+      </div>
+
+      <section class="notes" id="notes" aria-labelledby="notes-title" hidden>
+        <h2 id="notes-title">Fussnoten</h2>
+        <ol id="notes-list"></ol>
+      </section>
+
+      <footer class="foot">
+        <p id="foot-source">Quelle: EFV, Bundesfinanzen – Gesamthaushalt · Staatsrechnung 2025 · Werte in Mio. CHF</p>
+      </footer>
+    </div>
+
+    <script
+      defer
+      src="https://cdn.jsdelivr.net/npm/echarts@5.5.1/dist/echarts.min.js"
+      onerror="window.__echartsFailed = true"
+    ></script>
+    <script defer src="data/budget.js"></script>
+    <script type="module" src="js/main.js"></script>
+  </body>
+</html>

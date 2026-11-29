@@ -1,0 +1,127 @@
+/* Chart-Fläche, HTML-Label-Overlay und Tooltip (C-005, ADR-0001).
+   ECharts rendert Knoten und Flüsse; alle Beschriftung ist HTML über der Canvas.
+   Mobiles Verhalten bis 390 px: kein horizontales Scrollen (NFR-004). */
+
+.chart-wrap {
+  position: relative;
+  display: flex;
+  flex: 1 1 auto;
+  min-height: 420px;
+}
+
+.chart {
+  flex: 1 1 auto;
+  width: 100%;
+  min-width: 0;
+  min-height: 420px;
+  border: 1px solid var(--rule);
+  border-radius: 4px;
+  background: var(--panel);
+}
+
+.chart canvas {
+  border-radius: 4px;
+}
+
+/* ---------- Label-Overlay ---------- */
+
+.labels {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.label {
+  position: absolute;
+  max-width: 100%;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--ink);
+  font-family: var(--font-sans);
+  font-size: 0.625rem;
+  font-weight: 600;
+  line-height: 1.4;
+  text-align: left;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  transform: translateY(-50%);
+  pointer-events: auto;
+  cursor: default;
+}
+
+.label__main,
+.label__sub {
+  display: block;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.label--band {
+  color: var(--earmark);
+}
+
+.label--action {
+  cursor: pointer;
+}
+
+/* ---------- Tooltip (FR-004) ---------- */
+
+.tip {
+  position: absolute;
+  z-index: 30;
+  max-width: min(320px, calc(100% - 12px));
+  padding: 9px 12px;
+  border-radius: 4px;
+  background: #0d1f26;
+  color: #ffffff;
+  font-size: 0.75rem;
+  line-height: 1.45;
+  box-shadow: 0 8px 26px rgba(10, 30, 40, 0.3);
+  pointer-events: none;
+}
+
+.tip b {
+  color: #ffffff;
+  font-weight: 600;
+}
+
+.tip__muted {
+  opacity: 0.78;
+}
+
+.tip__small {
+  font-size: 0.6875rem;
+  opacity: 0.85;
+}
+
+.tip__ref {
+  border-bottom: 1px dotted rgba(255, 255, 255, 0.45);
+  cursor: help;
+}
+
+@media (max-width: 720px) {
+  .chart-wrap,
+  .chart {
+    min-height: 380px;
+  }
+
+  .label {
+    font-size: 0.5625rem;
+  }
+}
+
+@media (max-width: 390px) {
+  .chart-wrap,
+  .chart {
+    min-height: 320px;
+  }
+
+  .tip {
+    max-width: calc(100% - 12px);
+    font-size: 0.6875rem;
+  }
+}

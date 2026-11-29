@@ -1,0 +1,78 @@
+/**
+ * Alle deutschsprachigen Texte, die JavaScript rendert – der einzige Ort für
+ * UI-Literale im JS. Sätze, die ohne JavaScript sichtbar sein müssen (H1,
+ * Fallback-Panel, Fussnoten-Titel, Quellenzeile), stehen bewusst im
+ * HTML-Skelett (NFR-005, NFR-007); alles Datenabhängige kommt aus diesem Modul.
+ */
+import { group, mio, percent } from "./format.js";
+
+const SOURCE_CITATION = "EFV, Bundesfinanzen – Gesamthaushalt";
+const UNIT = "Mio. CHF";
+
+/**
+ * @param {"income"|"expense"} side
+ * @returns {string}
+ */
+function sideLabel(side) {
+  return side === "expense" ? "Ausgaben" : "Einnahmen";
+}
+
+export const STRINGS = Object.freeze({
+  unit: UNIT,
+
+  /** @param {string} label z. B. "Staatsrechnung 2025" */
+  eyebrow: (label) => (label ? `Bundesfinanzen · ${label}` : "Bundesfinanzen"),
+
+  /**
+   * Quellenzeile der Fusszeile (FR-002, C-008).
+   * @param {string} label
+   * @param {string} [unit]
+   */
+  sourceLine: (label, unit = UNIT) =>
+    `Quelle: ${SOURCE_CITATION}${label ? " · " + label : ""} · Werte in ${unit}`,
+
+  crumbLevel1: "Ebene 1 · Aufgabengebiete und Einnahmearten",
+
+  /**
+   * Brotkrume im Fokus-Modus mit Ausschnitt-Angabe (FR-006, FR-007).
+   * @param {{side: "income"|"expense", name: string, value?: number, total?: number}} focus
+   */
+  crumbFocus: (focus) => {
+    const root = sideLabel(focus.side);
+    const scope =
+      Number.isFinite(focus.value) && Number.isFinite(focus.total)
+        ? ` · Ausschnitt ${group(focus.value, 0)} von ${group(focus.total, 0)} · ${percent(focus.value, focus.total)}`
+        : "";
+    return `${root} › ${focus.name}${scope}`;
+  },
+
+  hint: "Klick auf einen Knoten = Fokus",
+  hintFocus: "Klick auf den Mittelknoten = zurück",
+
+  /**
+   * Legende der Zweckbindungen mit Gesamtbetrag und Anteil (FR-005).
+   * @param {number} total
+   * @param {number} income
+   */
+  legend: (total, income) =>
+    `${mio(total)} (${percent(total, income)} der Einnahmen) fliessen gebunden direkt an ihre Zwecke – am Bundespool vorbei. Quellen in den Tooltips.`,
+
+  tooltip: Object.freeze({
+    /** @param {number} value @param {number} total @param {"income"|"expense"} side */
+    share: (value, total, side) => `${percent(value, total)} der ${sideLabel(side)}`,
+    earmarked: (items) => `davon zweckgebunden: ${items}`,
+    earmarkItem: (value, purpose) => `${mio(value)} an ${purpose}`,
+    residual: "Summe der übrigen Einnahmearten",
+    focus: "Klick: Fokus auf diesen Knoten",
+    back: "Klick: zurück zur Übersicht",
+    band: (binding, purposeLabel) => `${binding}: ${purposeLabel}`,
+    bandShare: (value, income) => `${mio(value)} · ${percent(value, income)} der Einnahmen`,
+    rule: (base, value, baseValue, ruleText) =>
+      `${base} ${mio(value)}${Number.isFinite(baseValue) ? ` (${percent(value, baseValue)})` : ""} · ${ruleText}`,
+    source: "Quelle",
+    legal: "Rechtsgrund",
+    link: (source, target) => `${source} → ${target}`,
+    bund: (income, expenses, earmarked) =>
+      `Einnahmen ${mio(income)} · Ausgaben ${mio(expenses)} · davon zweckgebunden ${mio(earmarked)}`,
+  }),
+});

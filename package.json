@@ -1,0 +1,6 @@
+{
+  "name": "bund-finanzfluss",
+  "private": true,
+  "type": "module",
+  "description": "Statische Sankey-Seite zum Schweizer Bundeshaushalt; keine Dependencies (C-004)."
+}

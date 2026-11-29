@@ -210,13 +210,22 @@ class CDP {
     );
   }
 
-  async viewport(width, height) {
+  async viewport(width, height, deviceScaleFactor = 1) {
     await this.send("Emulation.setDeviceMetricsOverride", {
       width,
       height,
-      deviceScaleFactor: 1,
+      deviceScaleFactor,
       mobile: width <= 480,
     });
+  }
+
+  /** Synthetischer Touch-Tap auf Viewport-Koordinaten (FR-004 auf Touch). */
+  async tap(x, y) {
+    const touchPoints = [
+      { x: Math.round(x), y: Math.round(y), id: 1, radiusX: 2, radiusY: 2, force: 1 },
+    ];
+    await this.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints });
+    await this.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
   }
 
   async move(x, y) {
@@ -303,8 +312,14 @@ class CDP {
 
 /**
  * Neuen Tab öffnen, Protokoll anschalten, Viewport setzen und navigieren.
+ * `touch`/`media` schalten Touch-Emulation und CSS-Medienmerkmale vor dem Laden
+ * (TC-9.3: `(hover: none)` muss beim Boot bereits gelten).
  */
-export async function openPage(browser, url, { width = 1440, height = 900 } = {}) {
+export async function openPage(
+  browser,
+  url,
+  { width = 1440, height = 900, touch = false, media = null } = {},
+) {
   const target = await fetch(`http://127.0.0.1:${browser.port}/json/new?about:blank`, {
     method: "PUT",
   }).then((response) => response.json());
@@ -313,6 +328,12 @@ export async function openPage(browser, url, { width = 1440, height = 900 } = {}
   await page.send("Runtime.enable");
   await page.send("Log.enable");
   await page.viewport(width, height);
+  if (touch) {
+    await page.send("Emulation.setTouchEmulationEnabled", { enabled: true, maxTouchPoints: 5 });
+  }
+  if (Array.isArray(media)) {
+    await page.send("Emulation.setEmulatedMedia", { features: media });
+  }
   const loaded = page.waitForEvent("Page.loadEventFired");
   await page.send("Page.navigate", { url });
   await loaded;

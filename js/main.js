@@ -354,6 +354,8 @@ export function boot(
         strings,
         doc,
       });
+      // [#1.8] Touch: erster Tap auf einen Canvas-Knoten zeigt den Tooltip.
+      if (labels) chart.onTapNode = (node, params) => labels.showNodeTip(node, params);
     }
   }
 

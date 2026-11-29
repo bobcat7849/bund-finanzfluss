@@ -35,6 +35,29 @@ Beim Jahreswechsel zusätzlich den statischen Fusszeilen-Jahrgang in `index.html
 
 NFR-001: bei 10 Mbit/s und leerem Cache in höchstens 2 s interaktionsbereit. Die Seite lädt eine gepinnte ECharts-Version vom CDN (5.5.1), keine blockierenden Assets, Systemfonts und nur eine Chart-Bibliothek. Die Messung (Lighthouse/DevTools, gedrosselt) ist ein einmaliger manueller Schritt vor dem Launch und wird bei jedem Daten-Refresh wiederholt.
 
+## Geräte- und Browserpass (NFR-003/004/005/006)
+
+Automatisiert (`node --test`, headless Chromium): 390/800 px ohne horizontalen Scroll, Touch-Tooltip-then-Focus, Tooltips bei Tastaturfokus/Esc/Aussenklick, 200 % Zoom und ein Kontrast-Audit aus den effektiven Computed Styles. Fehlwerte lassen die Suite scheitern.
+
+Kontrast (gemessen, WCAG 2.1 AA):
+
+| Paar | Verhältnis |
+| --- | --- |
+| Fliesstext `--ink` auf `--paper` | 14.81:1 |
+| Nebentext `--muted` auf `--paper` (Legende, Fussnoten, Brotkrume, Fusszeile) | 5.21:1 |
+| Saldo `--accent` auf `--paper` | 6.61:1 |
+| Band-Label `--earmark` auf Weiss | 6.92:1 |
+| Labels `--ink` auf Weiss | 16.06:1 |
+| Tooltip weiss auf `#0d1f26` (auch `tip__muted`/`tip__small`) | 10.64:1 |
+| Bernstein-Band auf Chart-Fläche (Deckkraft 0,8) | 4.00:1 |
+| Bernstein-Band auf grauem Fluss (Deckkraft 0,8) | 3.22:1 |
+
+Manueller Gerätepass vor dem Launch (nicht CI-fähig, braucht Safari/WebKit und echte Geräte; ohne Safari-Zugang als `needs-human` melden):
+
+- [ ] Letzte zwei Hauptversionen Chrome, Edge, Firefox und Safari (Desktop): Darstellung, Fokus-Modus, Tooltips, «← zurück».
+- [ ] Mobile Safari (iOS) und Chrome (Android): erster Tap zeigt den Tooltip, zweiter Tap auf dasselbe Element den Fokus; Band-Labels zeigen nur den Tooltip.
+- [ ] 390 px auf einem echten Gerät (oder DevTools-Gerätemulation): kein horizontales Scrollen, lesbar, fingerbreite Ziele.
+
 ## Status
 
 - Produktionsgerüst: statisches Skelett (`index.html`), Design-Tokens (`css/base.css`, `css/sankey.css`), ES-Module (`js/`) mit CDN-Fallback für ECharts, Sankey-Chart, HTML-Label-Overlay mit Tooltips, Fokus-Modus sowie Legende und Fussnoten der Zweckbindungen aus `data/budget.js`.

@@ -29,7 +29,7 @@ export const PALETTE = Object.freeze({
   bund: "#0f242b", // --ink
   expense: "#586a71", // --muted
   rest: "#8a9a9e", // «Übrige Einnahmen»/Ausschnitt
-  band: "#ad6f05", // --earmark-band
+  band: "#8a5602", // --earmark-band
   link: "#d5dee1", // --rule
 });
 
@@ -239,6 +239,20 @@ export function clickAction(node, totals = {}, options = {}) {
 }
 
 /**
+ * Gerät ohne Hover ([#1.8], FR-004 auf Touch): `(hover: none)` UND grober
+ * Zeiger. Die zweite Bedingung schützt Headless-Chromium, das ohne Eingabegerät
+ * `(hover: none)` meldet, aber keinen Touch hat.
+ * @param {Record<string, any>} [scope]
+ * @returns {boolean}
+ */
+export function touchMode(scope = globalThis) {
+  if (!scope || typeof scope.matchMedia !== "function") return false;
+  const hoverNone = scope.matchMedia("(hover: none)");
+  const coarse = scope.matchMedia("(pointer: coarse)");
+  return Boolean(hoverNone && hoverNone.matches && coarse && coarse.matches);
+}
+
+/**
  * @param {Record<string, any> | null} params ECharts-Event
  * @returns {Record<string, any> | null}
  */
@@ -284,6 +298,12 @@ export function createChart(element, modelView, options = {}) {
   if (!instance) return null;
   const hooks = options;
   const index = new Map();
+  const doc = element.ownerDocument || null;
+  // Touch-Präzisierung FR-004/NFR-003/004: ohne Hover zeigt der erste Tap den
+  // Tooltip, erst der zweite Tap auf denselben Knoten öffnet den Fokus.
+  const noHover = touchMode(scope);
+  let tapped = null;
+  let onTapNode = typeof options.onTapNode === "function" ? options.onTapNode : null;
   let model = null;
 
   /**
@@ -313,12 +333,22 @@ export function createChart(element, modelView, options = {}) {
 
   /** @param {Record<string, any>} params */
   function onClick(params) {
-    if (!params || params.dataType !== "node") return;
+    if (!params || params.dataType !== "node") {
+      tapped = null;
+      return;
+    }
     const node = params.data.node || null;
     const focused = Boolean(hooks.focus && hooks.focus.focus);
     const action = clickAction(node, (model && model.totals) || {}, {
       allowEnter: !focused,
     });
+    if (action && noHover && tapped !== node.id) {
+      tapped = node.id;
+      if (typeof onTapNode === "function") onTapNode(node, params);
+      return;
+    }
+    if (noHover && typeof onTapNode === "function") onTapNode(null, params);
+    tapped = null;
     if (action && hooks.focus) {
       if (action.type === "leave") hooks.focus.leave();
       else hooks.focus.enter(action.side, action.name, action.extra);
@@ -346,6 +376,14 @@ export function createChart(element, modelView, options = {}) {
   instance.on("mouseout", onOut);
   instance.on("finished", onFinished);
 
+  /** @param {KeyboardEvent} event */
+  function onKeydown(event) {
+    if (event.key === "Escape") tapped = null;
+  }
+  if (doc && typeof doc.addEventListener === "function") {
+    doc.addEventListener("keydown", onKeydown);
+  }
+
   let observer = null;
   if (typeof scope.ResizeObserver === "function") {
     observer = new scope.ResizeObserver(resize);
@@ -361,6 +399,17 @@ export function createChart(element, modelView, options = {}) {
     /** @param {Record<string, any> | null} next */
     render,
     resize,
+    /**
+     * Touch-Tooltip des Knotens ([#1.8]): das Overlay setzt ihn nach dem
+     * ersten Tap; `null` schaltet den Hook wieder ab.
+     * @param {((node: Record<string, any>, params: Record<string, any>) => void) | null} callback
+     */
+    set onTapNode(callback) {
+      onTapNode = typeof callback === "function" ? callback : null;
+    },
+    get onTapNode() {
+      return onTapNode;
+    },
     /**
      * Canvas-Hover aus Richtung Label-Overlay ([#1.5]).
      * @param {string} id Knoten-ID
@@ -381,6 +430,9 @@ export function createChart(element, modelView, options = {}) {
     destroy() {
       for (const event of ["click", "mouseover", "mouseout", "finished"]) {
         if (typeof instance.off === "function") instance.off(event);
+      }
+      if (doc && typeof doc.removeEventListener === "function") {
+        doc.removeEventListener("keydown", onKeydown);
       }
       if (observer) observer.disconnect();
       else if (typeof scope.removeEventListener === "function") scope.removeEventListener("resize", resize);

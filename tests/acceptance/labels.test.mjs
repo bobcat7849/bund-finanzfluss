@@ -871,7 +871,7 @@ test("TC-8.1 (FR-005) Legende: Betrag, Anteil, zwei Flussarten und Farbproben", 
   assert.match(legend.text, /am Bundespool vorbei/);
   assert.match(legend.flow, /Grau: normaler Fluss über den Bundespool/);
   assert.match(legend.flow, /Bernstein: zweckgebunden direkt zum Ziel/);
-  assert.match(legend.bandGradient, /rgb\(184, 121, 10\)|rgb\(173, 111, 5\)/);
+  assert.match(legend.bandGradient, /rgb\(165, 104, 3\)|rgb\(138, 86, 2\)/);
   assert.equal(legend.poolColor, "rgb(213, 222, 225)");
 
   // 390 px (NFR-004): Legende bleibt sichtbar und nennt die Werte.
@@ -1157,6 +1157,483 @@ test("Rider #7/TC-8 (FR-006) Tastatur: Enter/Space öffnen den Fokus, Zurück f�
   const incomeBack = await backPoint(page);
   await page.click(incomeBack.x, incomeBack.y);
   await page.waitFor(`document.getElementById("back").hidden === true`);
+  assert.deepEqual(productionErrors(page), []);
+  await page.close();
+});
+
+/* ---------- Gerätepass (#9 / [#1.8]) ----------
+ * Testdesign: QA-Kommentar auf Issue #9 (TC-9.1…TC-9.5, automatisierbarer
+ * Teil). NFR-003/004/005/006, FR-004 auf Touch. TC-9.6/9.7 bleiben der manuelle
+ * Gerätepass (README-Checkliste). Die Produktionsseite ist die Prüffläche.
+ */
+
+const TOUCH_MEDIA = [
+  { name: "hover", value: "none" },
+  { name: "pointer", value: "coarse" },
+];
+
+const VIEW_SNAPSHOT = `(() => {
+  const pick = (selector) => {
+    const el = document.querySelector(selector);
+    if (!el) return null;
+    const rect = el.getBoundingClientRect();
+    const style = getComputedStyle(el);
+    return {
+      text: el.textContent.trim(),
+      width: rect.width,
+      height: rect.height,
+      left: rect.left,
+      right: rect.right,
+      fontSize: parseFloat(style.fontSize),
+    };
+  };
+  return {
+    scrollWidth: document.documentElement.scrollWidth,
+    innerWidth: window.innerWidth,
+    income: pick("#kpi-income"),
+    expenses: pick("#kpi-expenses"),
+    saldo: pick("#kpi-saldo"),
+    crumb: pick("#crumb"),
+    legend: pick("#legend"),
+    note: pick("#notes li"),
+    noteCount: document.querySelectorAll("#notes li").length,
+    foot: pick("#foot-source"),
+  };
+})()`;
+
+async function settleViewport(page, width, height, deviceScaleFactor = 1) {
+  await page.viewport(width, height, deviceScaleFactor);
+  await page.waitFor(
+    `window.echarts.getInstanceByDom(document.getElementById("chart")).getWidth() ===
+     document.getElementById("chart").clientWidth &&
+     document.querySelectorAll("#chart-labels .label").length > 5`,
+  );
+  await settle(page);
+}
+
+async function hoverLabelTip(page, kind, name) {
+  const point = await page.waitFor(labelPointExpression(kind, name));
+  await page.move(5, 5);
+  await page.move(point.x, point.y);
+  return page.waitFor(`(() => {
+    const tip = document.getElementById("chart-tip");
+    if (tip.hidden || !tip.textContent) return null;
+    const rect = tip.getBoundingClientRect();
+    const wrap = document.getElementById("chart-wrap").getBoundingClientRect();
+    return {
+      text: tip.textContent,
+      fontSize: parseFloat(getComputedStyle(tip).fontSize),
+      inside: rect.left >= wrap.left - 1 && rect.right <= wrap.right + 1 &&
+        rect.top >= wrap.top - 1 && rect.bottom <= wrap.bottom + 1,
+    };
+  })()`);
+}
+
+function assertTextBlocks(view, context) {
+  for (const [name, block] of Object.entries(view)) {
+    if (["scrollWidth", "innerWidth", "noteCount"].includes(name)) continue;
+    assert.ok(block, `${context}: Block ${name} fehlt`);
+    assert.ok(block.width > 0 && block.height > 0, `${context}: Block ${name} unsichtbar`);
+    assert.ok(block.fontSize >= 11, `${context}: Block ${name} zu klein (${block.fontSize}px)`);
+    assert.ok(
+      block.left >= -1 && block.right <= view.innerWidth + 1,
+      `${context}: Block ${name} läuft horizontal heraus`,
+    );
+  }
+}
+
+test("TC-9.1 (NFR-004/NFR-005) 390 und 800 px ohne horizontalen Scroll, Blöcke und Tooltip lesbar", async () => {
+  const page = await openPage(browser, PROD, { width: 800, height: 800 });
+  await page.waitFor(PROD_READY);
+
+  for (const [width, height] of [
+    [800, 800],
+    [390, 844],
+  ]) {
+    await settleViewport(page, width, height);
+    const view = await page.evaluate(VIEW_SNAPSHOT);
+    assert.ok(
+      view.scrollWidth <= view.innerWidth + 1,
+      `horizontaler Scroll bei ${width}px: ${view.scrollWidth} > ${view.innerWidth}`,
+    );
+    assertTextBlocks(view, `${width}px`);
+    assert.match(view.income.text, /87'829\.2 Mio\. CHF/);
+    assert.match(view.expenses.text, /87'569\.9 Mio\. CHF/);
+    assert.match(view.saldo.text, /\+259\.3 Mio\. CHF/);
+    assert.match(view.crumb.text, /Ebene 1/);
+    assert.match(view.legend.text, /24'736\.7 Mio\. CHF/);
+    assert.equal(view.noteCount, 4, `${width}px: nicht vier Fussnoten`);
+    assert.match(view.note.text, /313\.0 Mio\. CHF/);
+    assert.match(view.foot.text, /Quelle: EFV/);
+
+    // Tooltip bei dieser Breite: vollständiger Name, im Wrapper lesbar.
+    const tip = await hoverLabelTip(page, "expense", "Verkehr");
+    assert.match(tip.text, /Verkehr/);
+    assert.ok(tip.fontSize >= 11, `${width}px: Tooltip zu klein`);
+    assert.equal(tip.inside, true, `${width}px: Tooltip läuft aus dem Wrapper`);
+    await page.move(5, 5);
+  }
+
+  // NFR-005: 200 % Browser-Zoom = halbe CSS-Breite bei doppelter Pixeldichte.
+  await settleViewport(page, 640, 800, 2);
+  const zoomed = await page.evaluate(VIEW_SNAPSHOT);
+  assert.ok(
+    zoomed.scrollWidth <= zoomed.innerWidth + 1,
+    `horizontaler Scroll bei 200 %: ${zoomed.scrollWidth} > ${zoomed.innerWidth}`,
+  );
+  assertTextBlocks(zoomed, "200 % Zoom");
+  const zoomTip = await hoverLabelTip(page, "expense", "Verkehr");
+  assert.ok(zoomTip.fontSize >= 11, "200 % Zoom: Tooltip zu klein");
+  assert.equal(zoomTip.inside, true, "200 % Zoom: Tooltip läuft aus dem Wrapper");
+  await page.move(5, 5);
+
+  // 390 px, Fokus: gekürztes Label, der Tooltip nennt den vollen Namen.
+  await settleViewport(page, 390, 844);
+  await clickLabel(page, "expense", "Verkehr");
+  await page.waitFor(`document.getElementById("crumb").textContent.includes("Verkehr")`);
+  await settle(page);
+  const truncatedLabel = await page.evaluate(`(() => {
+    const full = "Schienenverkehr und öffentlicher Verkehr";
+    const el = [...document.querySelectorAll("#chart-labels .label")]
+      .find((item) => item.dataset.name === full);
+    return el ? el.textContent : null;
+  })()`);
+  const truncatedTip = await hoverLabelTip(
+    page,
+    "expense",
+    "Schienenverkehr und öffentlicher Verkehr",
+  );
+  assert.ok(truncatedLabel, "Kind-Label fehlt im Fokus");
+  assert.notEqual(
+    truncatedLabel,
+    "Schienenverkehr und öffentlicher Verkehr",
+    "Label ist nicht gekürzt",
+  );
+  assert.match(truncatedTip.text, /Schienenverkehr und öffentlicher Verkehr/);
+  assert.deepEqual(productionErrors(page), []);
+  await page.close();
+});
+
+test("TC-9.2 (NFR-004/FR-006) Fokus, Tooltip und «← zurück» bei 390 px", async () => {
+  const page = await openPage(browser, PROD, { width: 390, height: 844 });
+  await page.waitFor(PROD_READY);
+  await settle(page);
+
+  // Label-Spalten verdecken die Knotenspalten nicht: Treffer sind die Canvas.
+  const geometry = await page.evaluate(PROD_GEOMETRY);
+  for (const hit of geometry.hits) {
+    assert.equal(hit.tag, "CANVAS", `Knotenspalte verdeckt bei 390 px: ${hit.id}`);
+  }
+
+  await clickLabel(page, "expense", "Verkehr");
+  await page.waitFor(`document.getElementById("crumb").textContent.includes("Verkehr")`);
+  await settle(page);
+  const focused = await page.evaluate(PROD_STATE);
+  assert.equal(focused.backHidden, false, "Zurück-Schaltfläche fehlt");
+  assert.match(focused.crumb, /^Ausgaben › Verkehr/);
+  assert.equal(focused.legendHidden, true);
+  assert.equal(focused.notesHidden, true);
+
+  const focusedTip = await hoverLabelTip(page, "expense", "Strassenverkehr");
+  assert.match(focusedTip.text, /Strassenverkehr/);
+  assert.equal(focusedTip.inside, true, "Fokus-Tooltip läuft aus dem Wrapper bei 390 px");
+  await page.move(5, 5);
+
+  const back = await backPoint(page);
+  await page.click(back.x, back.y);
+  await page.waitFor(`document.getElementById("back").hidden === true`);
+  const restored = await page.evaluate(PROD_STATE);
+  assert.equal(restored.crumb, "Ebene 1 · Aufgabengebiete und Einnahmearten");
+  assert.equal(restored.legendVisible, true, "Legende kommt bei 390 px nicht zurück");
+  assert.equal(restored.notesHidden, false, "Fussnoten kommen bei 390 px nicht zurück");
+  const width = await page.evaluate(`({
+    scrollWidth: document.documentElement.scrollWidth,
+    innerWidth: window.innerWidth,
+  })`);
+  assert.ok(
+    width.scrollWidth <= width.innerWidth + 1,
+    `horizontaler Scroll nach Fokus: ${width.scrollWidth} > ${width.innerWidth}`,
+  );
+  assert.deepEqual(productionErrors(page), []);
+  await page.close();
+});
+
+test("TC-9.3 (FR-004/NFR-003/004) Touch: erster Tap Tooltip, zweiter Tap Fokus", async () => {
+  const page = await openPage(browser, PROD, {
+    width: 390,
+    height: 844,
+    touch: true,
+    media: TOUCH_MEDIA,
+  });
+  await page.waitFor(PROD_READY);
+  assert.equal(
+    await page.evaluate(`matchMedia("(hover: none)").matches`),
+    true,
+    "Touch-Emulation greift nicht",
+  );
+  await settle(page);
+
+  const overview = "Ebene 1 · Aufgabengebiete und Einnahmearten";
+
+  // Fokussierbares Label: Tap 1 = Tooltip, Tap 2 = Fokus.
+  const label = await page.waitFor(labelPointExpression("expense", "Verkehr"));
+  await page.tap(label.x, label.y);
+  const firstTip = await page.waitFor(`(() => {
+    const tip = document.getElementById("chart-tip");
+    if (tip.hidden || !tip.textContent) return null;
+    return { text: tip.textContent, crumb: document.getElementById("crumb").textContent,
+      backHidden: document.getElementById("back").hidden };
+  })()`);
+  assert.match(firstTip.text, /Verkehr/);
+  assert.equal(firstTip.crumb, overview, "erster Tap öffnet bereits den Fokus");
+  assert.equal(firstTip.backHidden, true, "erster Tap zeigt «← zurück»");
+
+  await page.tap(label.x, label.y);
+  await page.waitFor(`document.getElementById("crumb").textContent.includes("Verkehr")`);
+  const entered = await page.evaluate(PROD_STATE);
+  assert.equal(entered.backHidden, false, "zweiter Tap fokussiert nicht");
+
+  const back = await backPoint(page);
+  await page.tap(back.x, back.y);
+  await page.waitFor(`document.getElementById("back").hidden === true`);
+  await page.waitFor(
+    `document.querySelector('#chart-labels .label--right[data-name="Verkehr"]') !== null`,
+  );
+  await settle(page);
+
+  // Nicht fokussierbares Band-Label: beide Taps zeigen nur den Tooltip.
+  // Nur ein sichtbares Label ist tappbar (am 390-px-Rand werden schmale
+  // Spalten oben gekürzt — bestehendes Layout, siehe #1.5).
+  const bandName = await page.evaluate(`(() => {
+    const wrap = document.getElementById("chart-wrap").getBoundingClientRect();
+    const el = [...document.querySelectorAll("#chart-labels .label--band")].find((item) => {
+      const rect = item.getBoundingClientRect();
+      if (rect.top < wrap.top || rect.bottom > wrap.bottom) return false;
+      const hit = document.elementFromPoint(rect.left + rect.width / 2, rect.top + rect.height / 2);
+      return hit === item || (hit && item.contains(hit));
+    });
+    return el ? el.dataset.name : null;
+  })()`);
+  assert.ok(bandName, "kein sichtbares Band-Label bei 390 px");
+  const band = await page.waitFor(labelPointExpression("band", bandName));
+  await page.tap(band.x, band.y);
+  await page.waitFor(`(() => {
+    const tip = document.getElementById("chart-tip");
+    return !tip.hidden && tip.textContent.includes("Zweckbindung") && tip.textContent.includes("Quelle:");
+  })()`);
+  await page.tap(band.x, band.y);
+  await settle(page);
+  const bandState = await page.evaluate(`({
+    hidden: document.getElementById("chart-tip").hidden,
+    crumb: document.getElementById("crumb").textContent,
+    backHidden: document.getElementById("back").hidden,
+  })`);
+  assert.equal(bandState.hidden, false, "zweiter Tap schliesst das Band-Tooltip");
+  assert.equal(bandState.crumb, overview, "Band-Label öffnet einen Fokus");
+  assert.equal(bandState.backHidden, true);
+
+  // Canvas-Knoten: Tap 1 = Tooltip, Tap 2 = Fokus.
+  const node = await page.waitFor(nodePointExpression("expense:Verkehr"));
+  await page.tap(node.x, node.y);
+  const nodeTip = await page.waitFor(`(() => {
+    const tip = document.getElementById("chart-tip");
+    if (tip.hidden || !tip.textContent) return null;
+    return { text: tip.textContent, crumb: document.getElementById("crumb").textContent };
+  })()`);
+  assert.match(nodeTip.text, /Verkehr/);
+  assert.equal(nodeTip.crumb, overview, "erster Knoten-Tap öffnet bereits den Fokus");
+  await page.tap(node.x, node.y);
+  await page.waitFor(`document.getElementById("crumb").textContent.includes("Verkehr")`);
+  const nodeFocus = await page.evaluate(PROD_STATE);
+  assert.equal(nodeFocus.backHidden, false, "zweiter Knoten-Tap fokussiert nicht");
+  assert.equal(
+    await page.evaluate(`document.getElementById("chart-tip").hidden`),
+    true,
+    "Knoten-Tooltip bleibt nach dem Fokus stehen",
+  );
+  await page.close();
+});
+
+const CONTRAST_AUDIT = `(async () => {
+  const srgb = (value) => {
+    const v = value / 255;
+    return v <= 0.04045 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4);
+  };
+  const lum = (rgb) => 0.2126 * srgb(rgb[0]) + 0.7152 * srgb(rgb[1]) + 0.0722 * srgb(rgb[2]);
+  const ratio = (a, b) => {
+    const la = lum(a);
+    const lb = lum(b);
+    return (Math.max(la, lb) + 0.05) / (Math.min(la, lb) + 0.05);
+  };
+  const parse = (value) => {
+    const text = String(value || "");
+    const rgba = text.match(/rgba?\\(([^)]+)\\)/);
+    if (rgba) {
+      const parts = rgba[1].split(/[ ,/]+/).filter(Boolean).map(Number);
+      return [parts[0], parts[1], parts[2], parts.length > 3 ? parts[3] : 1];
+    }
+    const hex = text.match(/#([0-9a-f]{6})/i);
+    if (hex) {
+      return [parseInt(hex[1].slice(0, 2), 16), parseInt(hex[1].slice(2, 4), 16),
+        parseInt(hex[1].slice(4, 6), 16), 1];
+    }
+    return null;
+  };
+  const over = (fg, bg) => [0, 1, 2].map((index) => fg[index] * fg[3] + bg[index] * (1 - fg[3]));
+  const panelBg = parse(getComputedStyle(document.getElementById("chart")).backgroundColor) ||
+    [255, 255, 255];
+
+  // Tooltip synchron öffnen, damit seine Textpaare mitgemessen werden.
+  // Band-Label: Mouseenter hebt keinen Canvas-Knoten hervor (kein finished).
+  const probe = document.querySelector("#chart-labels .label--band");
+  if (probe) probe.dispatchEvent(new MouseEvent("mouseenter"));
+
+  const texts = [];
+  for (const el of document.querySelectorAll("body *")) {
+    const style = getComputedStyle(el);
+    if (style.display === "none" || style.visibility === "hidden") continue;
+    if (el.closest("[hidden]")) continue;
+    const own = [...el.childNodes].some((node) => node.nodeType === 3 && node.textContent.trim());
+    if (!own) continue;
+    const rect = el.getBoundingClientRect();
+    if (rect.width < 1 || rect.height < 1) continue;
+    const fg = parse(style.color);
+    if (!fg) continue;
+
+    let bg;
+    if (el.closest(".labels")) {
+      bg = panelBg.slice(0, 3);
+    } else {
+      const chain = [];
+      for (let node = el; node; node = node.parentElement) chain.push(node);
+      bg = [255, 255, 255];
+      for (const node of chain.reverse()) {
+        const color = parse(getComputedStyle(node).backgroundColor);
+        if (color && color[3] > 0) bg = over(color, bg);
+      }
+    }
+    let opacity = 1;
+    for (let node = el; node; node = node.parentElement) {
+      opacity *= Number(getComputedStyle(node).opacity) || 1;
+    }
+    const effective = over([fg[0], fg[1], fg[2], fg[3] * opacity], bg);
+    const name = el.tagName.toLowerCase() +
+      (el.id ? "#" + el.id : "") +
+      (typeof el.className === "string" && el.className.trim()
+        ? "." + el.className.trim().split(/\\s+/).join(".")
+        : "");
+    texts.push({
+      label: name,
+      fg: style.color,
+      bg: "rgb(" + bg.map(Math.round).join(", ") + ")",
+      ratio: ratio(effective, bg),
+    });
+  }
+
+  const { PALETTE } = await import("/js/chart.js");
+  const instance = window.echarts.getInstanceByDom(document.getElementById("chart"));
+  const option = instance.getOption();
+  const links = (option.series && option.series[0] && option.series[0].links) || [];
+  const bandLink = links.find((link) => link && link.kind === "band") || null;
+  const alpha = bandLink && bandLink.lineStyle &&
+    typeof bandLink.lineStyle.opacity === "number" ? bandLink.lineStyle.opacity : 1;
+  const band = parse(PALETTE.band);
+  const bandColor = [band[0], band[1], band[2], alpha];
+  const rule = parse(PALETTE.link);
+  const bands = [
+    { label: "Bernstein-Band auf Chart-Fläche",
+      ratio: ratio(over(bandColor, panelBg.slice(0, 3)), panelBg) },
+    { label: "Bernstein-Band auf grauem Fluss",
+      ratio: ratio(over(bandColor, rule.slice(0, 3)), rule) },
+  ];
+  return { texts, bands };
+})()`;
+
+test("TC-9.4 (NFR-006) Kontrast: Texte >= 4.5:1, Bänder >= 3:1 (berechnet)", async (t) => {
+  const page = await openPage(browser, PROD, { width: 1440, height: 900 });
+  await page.waitFor(PROD_READY);
+
+  // Tooltip sichtbar machen, damit seine Textpaare mitgemessen werden.
+  const audit = await page.evaluate(CONTRAST_AUDIT);
+  const measured = audit.texts.map((entry) => entry.label).join(" ");
+  for (const needle of [
+    "#legend",
+    "#notes",
+    "#crumb",
+    "#foot-source",
+    "#chart-tip",
+    "label--band",
+    "label--right",
+  ]) {
+    assert.ok(measured.includes(needle), `Kontrast-Audit ohne ${needle}`);
+  }
+
+  for (const entry of audit.texts) {
+    t.diagnostic(`${entry.label} ${entry.ratio.toFixed(2)}:1 (${entry.fg} auf ${entry.bg})`);
+    assert.ok(
+      entry.ratio >= 4.5,
+      `Kontrast unter 4.5:1: ${entry.label} = ${entry.ratio.toFixed(2)}:1 ` +
+        `(${entry.fg} auf ${entry.bg})`,
+    );
+  }
+  for (const entry of audit.bands) {
+    t.diagnostic(`${entry.label} ${entry.ratio.toFixed(2)}:1`);
+    assert.ok(
+      entry.ratio >= 3,
+      `Band-Kontrast unter 3:1: ${entry.label} = ${entry.ratio.toFixed(2)}:1`,
+    );
+  }
+  assert.deepEqual(productionErrors(page), []);
+  await page.close();
+});
+
+test("TC-9.5 (WCAG 1.4.13/NFR-005) Tastaturfokus zeigt Tooltip; Esc und Aussenklick schliessen", async () => {
+  const page = await openPage(browser, PROD, { width: 1440, height: 900 });
+  await page.waitFor(PROD_READY);
+
+  // Per Tab auf ein Label: Tooltip erscheint, Fokusring ist sichtbar.
+  let onLabel = false;
+  for (let step = 0; step < 80 && !onLabel; step += 1) {
+    await page.key("Tab");
+    onLabel = await page.evaluate(
+      `Boolean(document.activeElement && document.activeElement.classList.contains("label"))`,
+    );
+  }
+  assert.equal(onLabel, true, "kein Label per Tab erreichbar");
+  const focused = await page.evaluate(`(() => {
+    const el = document.activeElement;
+    const tip = document.getElementById("chart-tip");
+    const style = getComputedStyle(el);
+    return {
+      role: el.getAttribute("role"),
+      tabindex: el.getAttribute("tabindex"),
+      tipHidden: tip.hidden,
+      tipText: tip.textContent,
+      tipMarkup: tip.querySelectorAll("b, a").length,
+      outlineStyle: style.outlineStyle,
+      outlineWidth: parseFloat(style.outlineWidth),
+    };
+  })()`);
+  assert.equal(focused.role, "button", "Label ohne Button-Semantik");
+  assert.equal(focused.tabindex, "0");
+  assert.equal(focused.tipHidden, false, "Tastaturfokus zeigt keinen Tooltip");
+  assert.ok(focused.tipText.length > 0);
+  assert.ok(focused.tipMarkup > 0, "Tooltip ist kein lesbares HTML");
+  assert.notEqual(focused.outlineStyle, "none", "kein Fokusring");
+  assert.ok(focused.outlineWidth >= 2, `Fokusring zu dünn (${focused.outlineWidth}px)`);
+
+  // Esc schliesst den Tooltip.
+  await page.key("Escape");
+  await page.waitFor(`document.getElementById("chart-tip").hidden === true`);
+
+  // Klick ausserhalb schliesst den Tooltip (Zeiger auf dem Label, dann
+  // pointerdown auf der Seite ausserhalb des Overlays — kein mouseleave).
+  await hoverLabelTip(page, "income", "Mehrwertsteuer");
+  await page.evaluate(
+    `document.body.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true }))`,
+  );
+  await page.waitFor(`document.getElementById("chart-tip").hidden === true`);
+
   assert.deepEqual(productionErrors(page), []);
   await page.close();
 });

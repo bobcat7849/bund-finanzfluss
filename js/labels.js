@@ -18,7 +18,7 @@
  * Datengetriebene Namen landen ausschliesslich über `textContent` im DOM;
  * Tooltip-Markup läuft durch die Escaping-Bausteine aus js/tooltips.js.
  */
-import { clickAction, labelGutter } from "./chart.js";
+import { clickAction, labelGutter, touchMode } from "./chart.js";
 import { amount, truncate } from "./format.js";
 import { STRINGS } from "./strings.js";
 import { bandTooltip, nodeTooltip } from "./tooltips.js";
@@ -280,6 +280,15 @@ export function createLabels(options) {
 
   let current = options.model || null;
   let places = 0;
+  // Touch-Präzisierung ([#1.8], FR-004/NFR-003/004): auf Geräten ohne Hover
+  // zeigt der erste Tap den Tooltip; erst der zweite Tap auf dasselbe Element
+  // löst die Fokus-Aktion aus. Desktop bleibt bei Hover/Klick.
+  const noHover = touchMode(view);
+  let tapNode = null;
+  /** Identität eines per Touch geöffneten Labels (übersteht den Overlay-Neubau). */
+  const tapKey = (element) =>
+    element ? `${element.dataset.kind || ""}:${element.dataset.name || ""}` : "";
+  let tappedKey = null;
 
   /** @param {string} html */
   function showTip(html, element) {
@@ -289,10 +298,46 @@ export function createLabels(options) {
     positionTip(tip, element, wrap);
   }
 
+  /** Tooltip an einem Punkt im Wrapper (Canvas-Knoten ohne HTML-Label). */
+  function showTipAt(html, point) {
+    if (!tip) return;
+    tip.innerHTML = html;
+    tip.hidden = false;
+    positionTipAt(tip, point, wrap);
+  }
+
   function hideTip() {
     if (!tip) return;
     tip.hidden = true;
     tip.innerHTML = "";
+  }
+
+  /** WCAG 1.4.13: Esc und ein Klick ausserhalb schliessen den Tooltip. */
+  function dismiss() {
+    tappedKey = null;
+    if (tapNode && typeof chart.downplay === "function") chart.downplay(tapNode.id);
+    tapNode = null;
+    hideTip();
+  }
+
+  /** @param {KeyboardEvent} event */
+  function onDocumentKeydown(event) {
+    if (event.key === "Escape") dismiss();
+  }
+
+  /** @param {Event} event */
+  function onDocumentPointerDown(event) {
+    if (container && event.target && typeof container.contains === "function") {
+      if (container.contains(event.target)) return;
+    }
+    dismiss();
+  }
+
+  let listening = false;
+  if (typeof doc.addEventListener === "function") {
+    doc.addEventListener("keydown", onDocumentKeydown);
+    doc.addEventListener("pointerdown", onDocumentPointerDown);
+    listening = true;
   }
 
   /** Nur die Gesamtansicht öffnet einen Fokus (eine Ebene tief, FR-006). */
@@ -334,18 +379,33 @@ export function createLabels(options) {
     }
     element.addEventListener("mouseenter", () => {
       showTip(html, element);
-      if (node && highlight && typeof chart.highlight === "function") chart.highlight(node.id);
+      // Ohne Hover kein Canvas-Highlight: der Tap-Kompatibilitäts-Hover würde
+      // sonst `finished` auslösen und den Overlay-Tooltip verlieren.
+      if (!noHover && node && highlight && typeof chart.highlight === "function") {
+        chart.highlight(node.id);
+      }
     });
     element.addEventListener("mouseleave", () => {
       hideTip();
       if (node && highlight && typeof chart.downplay === "function") chart.downplay(node.id);
     });
+    // Tastaturfokus zeigt denselben Tooltip (WCAG 1.4.13, NFR-005).
+    // Kein Ausblenden bei blur: Touch-Browser blurren nach dem Tap; der Tooltip
+    // bleibt bis Esc, Aussenklick oder den nächsten Fokus stehen.
+    element.addEventListener("focus", () => showTip(html, element));
     element.addEventListener("click", (event) => {
       if (event && typeof event.stopPropagation === "function") event.stopPropagation();
       if (node && behaviour.action) {
+        if (noHover && tappedKey !== tapKey(element)) {
+          tappedKey = tapKey(element);
+          showTip(html, element);
+          return;
+        }
+        tappedKey = null;
         hideTip();
         activate(node);
       } else {
+        if (noHover) tappedKey = tapKey(element);
         showTip(html, element);
       }
     });
@@ -356,7 +416,9 @@ export function createLabels(options) {
     const layout = readLayout(chart.instance);
     if (!model || !layout) return;
 
-    hideTip();
+    // Ein offener Touch-Tooltip überlebt den Overlay-Neubau (Highlight/Resize);
+    // der zweite Tap wird über `tappedKey` erkannt.
+    if (!(noHover && (tappedKey || tapNode))) hideTip();
     container.textContent = "";
     places += 1;
 
@@ -485,6 +547,28 @@ export function createLabels(options) {
 
   return {
     place,
+    /**
+     * Tooltip eines Canvas-Knotens nach dem ersten Touch-Tap ([#1.8]).
+     * `params` liefert den nativen Zeiger für die Positionierung.
+     * @param {Record<string, any>} node
+     * @param {Record<string, any>} [params]
+     */
+    showNodeTip(node, params) {
+      if (!node) {
+        dismiss();
+        return;
+      }
+      const html = nodeTooltip(nodeTooltipData(current, node), strings);
+      const native = params && params.event && params.event.event;
+      const rect = wrap.getBoundingClientRect ? wrap.getBoundingClientRect() : null;
+      const point =
+        rect && native && Number.isFinite(native.clientX)
+          ? { x: native.clientX - rect.left, y: native.clientY - rect.top }
+          : { x: (wrap.clientWidth || 0) / 2, y: LABEL_MARGIN };
+      tapNode = node;
+      tappedKey = null;
+      showTipAt(html, point);
+    },
     /** @param {Record<string, any>} model */
     update(model) {
       current = model;
@@ -497,6 +581,10 @@ export function createLabels(options) {
         } catch (error) {
           chart.instance.off("finished");
         }
+      }
+      if (listening && typeof doc.removeEventListener === "function") {
+        doc.removeEventListener("keydown", onDocumentKeydown);
+        doc.removeEventListener("pointerdown", onDocumentPointerDown);
       }
       hideTip();
       container.textContent = "";
@@ -579,6 +667,41 @@ function positionTip(tip, element, wrap) {
     x = Math.max(LABEL_MARGIN, Math.min(x, Math.max(LABEL_MARGIN, wrapWidth - width - LABEL_MARGIN)));
     y = top - height / 2;
   }
+  if (wrapHeight > 0) {
+    y = Math.max(LABEL_MARGIN, Math.min(y, Math.max(LABEL_MARGIN, wrapHeight - height - LABEL_MARGIN)));
+  } else {
+    y = Math.max(LABEL_MARGIN, y);
+  }
+
+  tip.style.left = `${x}px`;
+  tip.style.top = `${y}px`;
+}
+
+/**
+ * Tooltip an einem Zeigerpunkt im Wrapper halten (Canvas-Knoten, Touch):
+ * unter dem Punkt, am unteren Rand nach oben geklappt, seitlich begrenzt.
+ * @param {any} tip
+ * @param {{x: number, y: number}} point
+ * @param {any} wrap
+ */
+function positionTipAt(tip, point, wrap) {
+  const wrapWidth = wrap.clientWidth || 0;
+  const wrapHeight = wrap.clientHeight || 0;
+  const narrow = wrapWidth > 0 && wrapWidth <= NARROW_WIDTH;
+
+  tip.style.maxWidth = narrow
+    ? `${Math.max(120, wrapWidth - 2 * LABEL_MARGIN)}px`
+    : `${Math.max(160, Math.min(320, wrapWidth - 12))}px`;
+  const width = tip.offsetWidth || 0;
+  const height = tip.offsetHeight || 0;
+  const anchorX = point && Number.isFinite(point.x) ? point.x : wrapWidth / 2;
+  const anchorY = point && Number.isFinite(point.y) ? point.y : LABEL_MARGIN;
+
+  let x = anchorX + 12;
+  if (x + width > wrapWidth - LABEL_MARGIN) x = anchorX - width - 12;
+  x = Math.max(LABEL_MARGIN, Math.min(x, Math.max(LABEL_MARGIN, wrapWidth - width - LABEL_MARGIN)));
+  let y = anchorY + 12;
+  if (wrapHeight > 0 && y + height > wrapHeight - LABEL_MARGIN) y = anchorY - height - 12;
   if (wrapHeight > 0) {
     y = Math.max(LABEL_MARGIN, Math.min(y, Math.max(LABEL_MARGIN, wrapHeight - height - LABEL_MARGIN)));
   } else {

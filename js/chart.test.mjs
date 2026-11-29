@@ -29,6 +29,7 @@ function rule(overrides) {
     rule: "",
     purpose: "",
     purposeLabel: "",
+    zielArt: "budget",
     expenseGroup: "",
     expenseChild: "",
     note: "",
@@ -45,8 +46,48 @@ function rule(overrides) {
  * zwei Bänder (5 + 10). `income` überschreibt das Einnahmen-Total für den
  * Saldo-Fall.
  */
-function budgetFixture(income = 100) {
+function budgetFixture(income = 100, sonder = false) {
   const rest = round1(income - 60);
+  const earmarks = [
+    rule({
+      anchor: "Mehrwertsteuer",
+      base: "Mehrwertsteuer",
+      baseValue: 30,
+      amount: 5,
+      rule: "5 % des MWST-Satzes an die Krankenversicherung",
+      purpose: "Krankenversicherung",
+      purposeLabel: "Krankenversicherung / IPV (MWST 5 %)",
+      expenseGroup: "Soziale Wohlfahrt",
+      expenseChild: "Krankenversicherung",
+    }),
+    rule({
+      anchor: "Tabaksteuer",
+      base: "Tabaksteuer",
+      baseValue: 15,
+      amount: 10,
+      rule: "100 % der Tabaksteuer an die AHV/IV",
+      purpose: "AHV/IV",
+      purposeLabel: "AHV/IV (Tabaksteuer)",
+      expenseGroup: "Soziale Wohlfahrt",
+      expenseChild: "Altersversicherung",
+    }),
+  ];
+  if (sonder) {
+    earmarks.push(
+      rule({
+        anchor: "Direkte Bundessteuer",
+        base: "Direkte Bundessteuer",
+        baseValue: 15,
+        amount: 5,
+        rule: "2 % der DBST an den BIF",
+        purpose: "BIF",
+        purposeLabel: "Bahninfrastruktur (Testband)",
+        zielArt: "sonderrechnung",
+        expenseGroup: "BIF",
+        expenseChild: "BIF",
+      }),
+    );
+  }
   return {
     meta: { year: 2025, label: "Staatsrechnung 2025", unit: "Mio. CHF" },
     totals: { income, expenses: 100, saldo: round1(income - 100) },
@@ -92,31 +133,17 @@ function budgetFixture(income = 100) {
         },
       ],
     },
-    earmarks: [
-      rule({
-        anchor: "Mehrwertsteuer",
-        base: "Mehrwertsteuer",
-        baseValue: 30,
-        amount: 5,
-        rule: "5 % des MWST-Satzes an die Krankenversicherung",
-        purpose: "Krankenversicherung",
-        purposeLabel: "Krankenversicherung / IPV (MWST 5 %)",
-        expenseGroup: "Soziale Wohlfahrt",
-        expenseChild: "Krankenversicherung",
-      }),
-      rule({
-        anchor: "Tabaksteuer",
-        base: "Tabaksteuer",
-        baseValue: 15,
-        amount: 10,
-        rule: "100 % der Tabaksteuer an die AHV/IV",
-        purpose: "AHV/IV",
-        purposeLabel: "AHV/IV (Tabaksteuer)",
-        expenseGroup: "Soziale Wohlfahrt",
-        expenseChild: "Altersversicherung",
-      }),
-    ],
-    earmarksTotal: 15,
+    earmarks,
+    earmarksTotal: sonder ? 20 : 15,
+    sonderrechnungen: sonder
+      ? [
+          {
+            name: "BIF",
+            note: "Sonderrechnung, ausserhalb der Bundesrechnung",
+            total: 5,
+          },
+        ]
+      : [],
   };
 }
 
@@ -206,6 +233,34 @@ test("TC-5.1 (FR-007) Saldo: unsichtbarer Restausgleich hält die Mitte im Gleic
   const { inflow, outflow } = flowSums(series(option).links);
   assert.equal(inflow.get("bund"), outflow.get("bund"));
   assert.equal(inflow.get("bund"), 95);
+});
+
+test("TC-5.1 (FR-005) Sonderrechnungs-Senke am rechten Rand", () => {
+  const option = buildOptions(buildModel(budgetFixture(100, true)));
+  const sink = nodeOf(option, "sonder:BIF");
+
+  assert.ok(sink, "Sonderrechnungs-Knoten fehlt");
+  assert.equal(sink.kind, "sonderrechnung");
+  assert.equal(sink.depth, 2);
+  assert.notEqual(sink.itemStyle.opacity, 0, "Senke ist sichtbar");
+  assert.equal(sink.display, "BIF");
+
+  const link = series(option).links.find((item) => item.target === "sonder:BIF");
+  assert.equal(link.kind, "band");
+  assert.equal(link.value, 5);
+  assert.equal(link.lineStyle.color, PALETTE.band);
+
+  // Der Pool bleibt über den unsichtbaren Restausgleich bilanziert.
+  const rest = series(option).data.find((node) => node.kind === "hidden");
+  assert.ok(rest);
+  assert.equal(rest.itemStyle.opacity, 0);
+  const restLink = series(option).links.find((item) => item.kind === "hidden");
+  assert.equal(restLink.source, rest.name);
+  assert.equal(restLink.target, "bund");
+  assert.equal(restLink.value, 5);
+
+  const { inflow, outflow } = flowSums(series(option).links);
+  assert.equal(inflow.get("bund"), outflow.get("bund"));
 });
 
 test("TC-5.2 (FR-006) Ausgaben-Fokus: gefilterte Einnahmen, Rest unsichtbar", () => {

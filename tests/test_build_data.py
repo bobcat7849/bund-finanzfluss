@@ -75,15 +75,21 @@ INCOME = {
     }
 }
 
+# Kindwerte ×100 gegenüber den Einnahmen: die harte Bandsummen-Pforte (FR-012)
+# verlangt, dass die kuratierten On-Budget-Bänder (absolute Mio.-Beträge) in
+# ihre Kindknoten passen.
 EXPENSES = {
-    "Soziale Wohlfahrt": {"Altersversicherung": 400.0, "Krankenversicherung": 100.0},
-    "Verkehr": {
-        "Strassenverkehr": 200.0,
-        "Schienenverkehr und öffentlicher Verkehr": 300.0,
+    "Soziale Wohlfahrt": {
+        "Altersversicherung": 40000.0,
+        "Krankenversicherung": 10000.0,
     },
-    "Umwelt und Raumordnung": {"Umwelt": 50.0},
-    "Wirtschaft": {"Energie": 100.0},
-    "Finanzen und Steuern": {"Anteile an Bundeseinnahmen": 150.0},
+    "Verkehr": {
+        "Strassenverkehr": 20000.0,
+        "Schienenverkehr und öffentlicher Verkehr": 30000.0,
+    },
+    "Umwelt und Raumordnung": {"Umwelt": 5000.0},
+    "Wirtschaft": {"Energie": 10000.0},
+    "Finanzen und Steuern": {"Anteile an Bundeseinnahmen": 15000.0},
 }
 
 # Doppelzähl-Zeilen (docs/earmarks.md): nie als eigene Einnahme/Band verwenden.
@@ -323,6 +329,15 @@ class TestExistenceChecks(BuildTestCase):
             ["Soziale Wohlfahrt › Altersversicherung"], expenses=expenses
         )
 
+    def test_tc_3_5_band_sum_exceeds_child_aborts(self):
+        """FR-012: On-Budget-Bandsumme je Kind ≤ Kindwert (harte Pforte)."""
+        expenses = copy.deepcopy(EXPENSES)
+        expenses["Soziale Wohlfahrt"]["Altersversicherung"] = 1000.0
+        self.assert_build_aborts(
+            ["Soziale Wohlfahrt › Altersversicherung", "Bandsumme", "Kindwert"],
+            expenses=expenses,
+        )
+
 
 class TestYearAndTopics(BuildTestCase):
     """FR-010/FR-013: Jahr aus der CSV ableiten, Topics müssen vorhanden sein."""
@@ -357,12 +372,12 @@ class TestYearAndTopics(BuildTestCase):
 
 
 class TestHappyPath(BuildTestCase):
-    """FR-009/FR-012: 19 Regeln, Fussnoten, Einheiten und Schema-Vertrag."""
+    """FR-009/FR-012: 20 Regeln, Fussnoten, Einheiten und Schema-Vertrag."""
 
-    def test_tc_3_8_nineteen_rules_and_curated_values(self):
+    def test_tc_3_8_twenty_rules_and_curated_values(self):
         budget = self.assert_build_ok()
         rules = budget["earmarks"]
-        self.assertEqual(len(rules), 19)
+        self.assertEqual(len(rules), 20)
         self.assertTrue(all("baseValue" in rule for rule in rules))
 
         by_amount = {rule["amount"]: rule for rule in rules}
@@ -377,11 +392,38 @@ class TestHappyPath(BuildTestCase):
         )
         self.assertEqual(by_amount[1099.0]["expenseChild"], "Krankenversicherung")
         self.assertEqual(by_amount[774.0]["base"], "Schwerverkehrsabgabe")
-        self.assertEqual(
-            by_amount[774.0]["expenseChild"], "Schienenverkehr und öffentlicher Verkehr"
-        )
+        self.assertEqual(by_amount[774.0]["zielArt"], "sonderrechnung")
+        self.assertEqual(by_amount[774.0]["expenseGroup"], "BIF")
         self.assertEqual(by_amount[1228.0]["base"], "Netzzuschlag")
+        self.assertEqual(by_amount[1228.0]["expenseGroup"], "Netzzuschlagsfonds")
+        # Mineralölsteuer 2'936: SFSV 1'264 (budget) + NAF-Zuschlag 1'672 (Sonderrechnung).
+        self.assertEqual(by_amount[1264.0]["zielArt"], "budget")
+        self.assertEqual(by_amount[1264.0]["expenseChild"], "Strassenverkehr")
+        self.assertEqual(by_amount[1672.0]["zielArt"], "sonderrechnung")
+        self.assertEqual(by_amount[1672.0]["expenseGroup"], "NAF")
+        self.assertEqual(1264.0 + 1672.0, 2936.0)
         self.assertEqual(budget["earmarksTotal"], 24736.7)
+
+    def test_tc_3_8_sonderrechnung_destinations(self):
+        budget = self.assert_build_ok()
+        destinations = {item["name"]: item for item in budget["sonderrechnungen"]}
+        self.assertEqual(
+            destinations["NAF"]["total"],
+            481.0 + 402.0 + 120.0 + 1672.0,
+        )
+        self.assertEqual(destinations["BIF"]["total"], 774.0 + 758.0 + 296.0)
+        self.assertEqual(destinations["Netzzuschlagsfonds"]["total"], 1228.0)
+        for item in destinations.values():
+            self.assertIn("Sonderrechnung, ausserhalb der Bundesrechnung", item["note"])
+
+        # Sonderrechnungs-Ziele stehen ausserhalb des Ausgabenbaums.
+        targets = {
+            (group["name"], child["name"])
+            for group in budget["expenses"]["children"]
+            for child in group.get("children", [])
+        }
+        for name in destinations:
+            self.assertNotIn((name, name), targets)
 
     def test_tc_3_9_footnotes(self):
         budget = self.assert_build_ok()
@@ -427,7 +469,7 @@ class TestHappyPath(BuildTestCase):
 
     def test_tc_3_13_double_count_rows_never_become_a_band(self):
         budget = self.assert_build_ok(extra_income_leaves=DOUBLE_COUNT_ROWS)
-        self.assertEqual(len(budget["earmarks"]), 19)
+        self.assertEqual(len(budget["earmarks"]), 20)
         used = set()
         for rule in budget["earmarks"]:
             used.add(rule["base"])
@@ -452,6 +494,7 @@ class TestHappyPath(BuildTestCase):
                     "rule",
                     "purpose",
                     "purposeLabel",
+                    "zielArt",
                     "expenseGroup",
                     "expenseChild",
                     "note",
@@ -467,9 +510,16 @@ class TestHappyPath(BuildTestCase):
                 all(rule[field] for field in ("anchor", "base", "rule", "purposeLabel"))
             )
             self.assertIn(rule["binding"], {"Zweckbindung", "Kantonsanteil"})
+            self.assertIn(rule["zielArt"], {"budget", "sonderrechnung"})
             self.assertTrue(rule["sourceUrl"].startswith("https://"))
             self.assertTrue(rule["legalUrl"].startswith("https://"))
-            self.assertIn((rule["expenseGroup"], rule["expenseChild"]), targets)
+            if rule["zielArt"] == "budget":
+                self.assertIn((rule["expenseGroup"], rule["expenseChild"]), targets)
+            else:
+                self.assertEqual(rule["expenseGroup"], rule["expenseChild"])
+                self.assertNotIn(
+                    (rule["expenseGroup"], rule["expenseChild"]), targets
+                )
 
 
 class TestCommittedFeed(BuildTestCase):

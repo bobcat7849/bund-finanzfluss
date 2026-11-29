@@ -22,6 +22,7 @@ function rule(overrides) {
     rule: "",
     purpose: "",
     purposeLabel: "",
+    zielArt: "budget",
     expenseGroup: "",
     expenseChild: "",
     note: "",
@@ -106,6 +107,35 @@ function budgetFixture() {
     ],
     earmarksTotal: 15,
   };
+}
+
+/** Mini-Budget plus ein Sonderrechnungs-Band (DBST 5 → BIF). */
+function budgetWithSonder() {
+  const budget = budgetFixture();
+  budget.earmarks = [
+    ...budget.earmarks,
+    rule({
+      anchor: "Direkte Bundessteuer",
+      base: "Direkte Bundessteuer",
+      baseValue: 15,
+      amount: 5,
+      rule: "2 % der DBST an den BIF",
+      purpose: "BIF",
+      purposeLabel: "Bahninfrastruktur (Testband)",
+      zielArt: "sonderrechnung",
+      expenseGroup: "BIF",
+      expenseChild: "BIF",
+    }),
+  ];
+  budget.earmarksTotal = 20;
+  budget.sonderrechnungen = [
+    {
+      name: "BIF",
+      note: "Sonderrechnung, ausserhalb der Bundesrechnung",
+      total: 5,
+    },
+  ];
+  return budget;
 }
 
 /** Ein-/Ausgangssummen je Knoten-ID aus den Kanten. */
@@ -268,6 +298,72 @@ test("TC-4.5 (FR-005) Band-Labels pro Ziel / Tooltip-Daten", () => {
   }
 });
 
+test("P1 (FR-005) Sonderrechnungs-Band: eigener rechter Zielknoten, kein Doppelzählen", () => {
+  const model = buildModel(budgetWithSonder());
+  const sink = model.nodes.find((node) => node.kind === "sonderrechnung");
+
+  assert.ok(sink, "Sonderrechnungs-Zielknoten fehlt");
+  assert.equal(sink.id, "sonder:BIF");
+  assert.equal(sink.name, "BIF");
+  assert.equal(sink.value, 5);
+  assert.equal(sink.side, "expense");
+  assert.equal(sink.note, "Sonderrechnung, ausserhalb der Bundesrechnung");
+
+  const band = model.edges.find((edge) => edge.target === "sonder:BIF");
+  assert.equal(band.source, "income:Direkte Bundessteuer");
+  assert.equal(band.kind, "band");
+  assert.equal(band.value, 5);
+
+  // Band-Label links, aber kein Label für den rechten Sonderrechnungs-Knoten.
+  const label = model.labels.find((item) => item.kind === "band" && item.target === "BIF");
+  assert.equal(label.name, "Bahninfrastruktur (Testband)");
+  assert.ok(!model.labels.some((item) => item.kind === "expense" && item.name === "BIF"));
+
+  // Das Band zählt nicht zum Ausgabenbaum und nicht in byExpense.
+  assert.ok(!("BIF" in model.byExpense));
+  assert.equal(model.byExpense.Altersversicherung.band, 10);
+  assert.equal(model.byExpense.Krankenversicherung.band, 5);
+
+  // Nur der Band-Zufluss speist die Senke; Bund bleibt über den Restausgleich bilanziert.
+  const { inflow, outflow } = flowSums(model);
+  assert.equal(inflow.get("sonder:BIF"), 5);
+  assert.equal(outflow.get("sonder:BIF") || 0, 0);
+  assert.equal(inflow.get("bund"), outflow.get("bund"));
+  for (const edge of model.edges) assert.ok(edge.value >= 0, edge.kind);
+
+  const rest = model.edges.find((edge) => edge.kind === "hidden");
+  assert.equal(rest.source, "hidden:rest");
+  assert.equal(rest.target, "bund");
+  assert.equal(rest.value, 5);
+});
+
+test("P2 (FR-007) Fokus-Bilanz-Sweep: Bund ein = aus", () => {
+  const budget = budgetWithSonder();
+  const focuses = [
+    { side: "expense", name: "Soziale Wohlfahrt" },
+    { side: "expense", name: "Verkehr" },
+    { side: "income", name: "Mehrwertsteuer" },
+    { side: "income", name: "Tabaksteuer" },
+    { side: "income", name: "Direkte Bundessteuer" },
+    { side: "income", name: "Übrige Einnahmen" },
+  ];
+
+  for (const focus of [null, ...focuses]) {
+    const model = buildModel(budget, focus);
+    const label = focus ? `${focus.side}/${focus.name}` : "Übersicht";
+    assert.ok(model, label);
+    const { inflow, outflow } = flowSums(model);
+    const center = model.mode === "income" ? "focus:" + focus.name : "bund";
+    const incoming = inflow.get(center) || 0;
+    const outgoing = outflow.get(center) || 0;
+    assert.equal(round1(incoming), round1(outgoing), label);
+    // FR-011-Toleranz: max(1 Mio., 0,1 %).
+    const limit = Math.max(1, incoming * 0.001);
+    assert.ok(Math.abs(incoming - outgoing) <= limit, label);
+    for (const edge of model.edges) assert.ok(edge.value >= 0, `${label}: ${edge.kind}`);
+  }
+});
+
 test("TC-4.6 (Vertrag) View-Modell-Typen", () => {
   const model = buildModel(budgetFixture());
   for (const node of model.nodes) {
@@ -286,6 +382,7 @@ test("TC-4.6 (Vertrag) View-Modell-Typen", () => {
     "target",
     "child",
     "amount",
+    "zielArt",
     "purpose",
     "purposeLabel",
     "binding",

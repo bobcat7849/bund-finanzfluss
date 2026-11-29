@@ -145,7 +145,7 @@ class PagesWorkflowTest(unittest.TestCase):
         permissions = self.workflow["permissions"]
         self.assertEqual(permissions["pages"], "write")
         self.assertEqual(permissions["id-token"], "write")
-        self.assertNotEqual(permissions.get("contents"), "write")
+        self.assertEqual(permissions.get("contents"), "read")
 
     def test_tc_10_4_build_ohne_pakete(self):
         """TC-10.4 (C-007): keine Python-Paketinstallation im Workflow."""

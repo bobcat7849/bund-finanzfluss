@@ -40,6 +40,7 @@ const NODE_COLORS = Object.freeze({
   residual: PALETTE.rest,
   focus: PALETTE.income,
   summary: PALETTE.expense,
+  sonderrechnung: PALETTE.rest,
   hidden: PALETTE.rest,
 });
 

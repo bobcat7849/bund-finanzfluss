@@ -16,8 +16,9 @@ Steuerzeilen des Einnahmen-Topics (level 4/5). BIF-/NAF-Transferzeilen sind kein
 Einnahmen und werden nirgends verwendet — BIF-«Mineralölsteuer» 264 (Einlage des
 SFSV, Transfer), «Kantonsanteil Mineralölsteuer» 315 (steckt in den SFSV-
 Beiträgen), NAF-Kompensationsbeitrag Kantone 60 und BIF-Kantonsbeitrag 641
-(kantonales Geld). Die Regel «Mineralölsteuer Strassenanteil» nutzt deshalb die
-Einnahmen-Zeile «Mineralölsteuer» (4'433), nicht die BIF-Einlage.
+(kantonales Geld). Die beiden Mineralölsteuer-Regeln (SFSV 1'264 budget, NAF
+1'672 Sonderrechnung) nutzen deshalb die Einnahmen-Zeile «Mineralölsteuer»
+(4'433), nicht die BIF-Einlage.
 
 CSV-Pfad und Ausgabepfad sind injizierbar (CLI `--csv`/`--out`, Funktions-
 signatur `build(csv_path, out_path)`), damit Tests mit Fixture-CSVs laufen.
@@ -56,6 +57,8 @@ EXPENSE_GROUP_LEVEL = 2
 EXPENSE_ITEM_LEVEL = 3
 
 BINDINGS = ("Zweckbindung", "Kantonsanteil")
+ZIELARTEN = ("budget", "sonderrechnung")
+SONDERRECHNUNG_NOTE = "Sonderrechnung, ausserhalb der Bundesrechnung"
 
 SPEZ = "EFV, Spezialfinanzierungen 2025 (SPEZ)"
 SPEZ_URL = "https://www.efv.admin.ch/dam/de/sd-web/yr-cd3WxLQn1/SPEZ%20F_DE.pdf"
@@ -82,6 +85,7 @@ def _rule(
     source_url,
     legal,
     legal_url,
+    ziel_art="budget",
 ):
     return {
         "anchor": anchor,
@@ -91,6 +95,7 @@ def _rule(
         "rule": rule,
         "purpose": purpose,
         "purposeLabel": purpose_label,
+        "zielArt": ziel_art,
         "expenseGroup": expense_group,
         "expenseChild": expense_child,
         "note": note,
@@ -101,10 +106,15 @@ def _rule(
     }
 
 
-# FR-012: 19 kuratierte Bandregeln (docs/earmarks.md), Rechnung 2025.
+# FR-012: 20 kuratierte Bandregeln (docs/earmarks.md), Rechnung 2025.
 # Feldschema je Regel: anchor (sichtbarer Einnahme-Knoten), base (exakte
-# CSV-Zeile), amount, binding, rule, purpose/purposeLabel, expenseGroup /
-# expenseChild (Gruppe › Kind im Ausgaben-Baum), note, source(+Url), legal(+Url).
+# CSV-Zeile), amount, binding, rule, purpose/purposeLabel, zielArt, expenseGroup /
+# expenseChild, note, source(+Url), legal(+Url).
+# zielArt «budget»: Ziel ist ein Konto der Bundesrechnung (Gruppe › Kind im
+# Ausgaben-Baum); es gilt die harte Prüfung Bandsumme je Kind ≤ Kindwert.
+# zielArt «sonderrechnung»: Ziel ist eine Sonderrechnung ausserhalb der
+# Bundesrechnung; expenseGroup/expenseChild tragen den Zielnamen und werden im
+# Modell zu eigenen rechten Zielknoten (nicht Teil des Ausgaben-Totals).
 EARMARKS = [
     # 14 recherchierte Zweckbindungen ≥ 100 Mio.
     _rule(
@@ -131,13 +141,14 @@ EARMARKS = [
         rule="Netzzuschlag vollständig in den Netzzuschlagsfonds",
         purpose="Netzzuschlagsfonds",
         purpose_label="Netzzuschlagsfonds (Netzzuschlag)",
-        expense_group="Wirtschaft",
-        expense_child="Energie",
+        expense_group="Netzzuschlagsfonds",
+        expense_child="Netzzuschlagsfonds",
         note="Der Netzzuschlag finanziert den Netzzuschlagsfonds für erneuerbare Energien.",
         source=SPEZ,
         source_url=SPEZ_URL,
         legal="EnG Art. 35, 37",
         legal_url="https://www.fedlex.admin.ch/eli/cc/2017/762/de",
+        ziel_art="sonderrechnung",
     ),
     _rule(
         anchor="Lenkungsabgaben",
@@ -147,13 +158,14 @@ EARMARKS = [
         rule="CO₂-Abgabe an Rückverteilung, Gebäudeprogramm und Technologiefonds",
         purpose="Klima",
         purpose_label="Rückverteilung, Gebäudeprogramm, Technologiefonds",
-        expense_group="Umwelt und Raumordnung",
-        expense_child="Umwelt",
+        expense_group="Rückverteilung / Gebäudeprogramm",
+        expense_child="Rückverteilung / Gebäudeprogramm",
         note="Der grösste Teil der CO₂-Abgabe fliesst zurück an Haushalte und Wirtschaft.",
         source=SPEZ,
         source_url=SPEZ_URL,
         legal="CO₂-Gesetz Art. 33a–36, 37b",
         legal_url="https://www.fedlex.admin.ch/eli/cc/2012/855/de",
+        ziel_art="sonderrechnung",
     ),
     _rule(
         anchor="Mehrwertsteuer",
@@ -179,13 +191,14 @@ EARMARKS = [
         rule="LSVA-Anteil an den BIF (Schienenverkehr)",
         purpose="BIF",
         purpose_label="Bahninfrastruktur (LSVA)",
-        expense_group="Verkehr",
-        expense_child="Schienenverkehr und öffentlicher Verkehr",
+        expense_group="BIF",
+        expense_child="BIF",
         note="Der Schienenanteil der LSVA speist den Bahninfrastrukturfonds.",
         source=SPEZ,
         source_url=SPEZ_URL,
         legal="SVAG Art. 19 Abs. 2",
         legal_url="https://www.fedlex.admin.ch/eli/cc/2000/552/de",
+        ziel_art="sonderrechnung",
     ),
     _rule(
         anchor="Mehrwertsteuer",
@@ -195,13 +208,14 @@ EARMARKS = [
         rule="0,1 Prozentpunkt der MWST an den BIF",
         purpose="BIF",
         purpose_label="Bahninfrastruktur (MWST 0,1 Prozentpunkt)",
-        expense_group="Verkehr",
-        expense_child="Schienenverkehr und öffentlicher Verkehr",
+        expense_group="BIF",
+        expense_child="BIF",
         note="Der für den BIF reservierte MWST-Punkt speist die Bahninfrastruktur.",
         source=SPEZ,
         source_url=SPEZ_URL,
         legal="Art. 130 Abs. 3bis, 87a Abs. 2 BV",
         legal_url=BV_URL,
+        ziel_art="sonderrechnung",
     ),
     _rule(
         anchor="Verkehrsabgaben",
@@ -227,13 +241,14 @@ EARMARKS = [
         rule="Automobilsteuer vollständig in den NAF",
         purpose="NAF",
         purpose_label="Nationalstrassen (Automobilsteuer)",
-        expense_group="Verkehr",
-        expense_child="Strassenverkehr",
+        expense_group="NAF",
+        expense_child="NAF",
         note="Die Automobilsteuer ist dem Nationalstrassen- und Agglomerationsverkehrsfonds zugewiesen.",
         source=SPEZ,
         source_url=SPEZ_URL,
         legal="Art. 86 Abs. 2b BV; AStG",
         legal_url=BV_URL,
+        ziel_art="sonderrechnung",
     ),
     _rule(
         anchor="Verkehrsabgaben",
@@ -243,13 +258,14 @@ EARMARKS = [
         rule="Nationalstrassenabgabe vollständig in den NAF",
         purpose="NAF",
         purpose_label="Nationalstrassen (Nationalstrassenabgabe)",
-        expense_group="Verkehr",
-        expense_child="Strassenverkehr",
+        expense_group="NAF",
+        expense_child="NAF",
         note="Die Vignette finanziert Bau und Unterhalt der Nationalstrassen über den NAF.",
         source=SPEZ,
         source_url=SPEZ_URL,
         legal="Art. 85a, 86 Abs. 2a BV; NSAG",
         legal_url=BV_URL,
+        ziel_art="sonderrechnung",
     ),
     _rule(
         anchor="Direkte Bundessteuer und Ergänzungssteuer",
@@ -259,13 +275,14 @@ EARMARKS = [
         rule="2 % der DBST natürlicher Personen an den BIF",
         purpose="BIF",
         purpose_label="Bahninfrastruktur (DBST 2 %)",
-        expense_group="Verkehr",
-        expense_child="Schienenverkehr und öffentlicher Verkehr",
+        expense_group="BIF",
+        expense_child="BIF",
         note="Zwei Prozent der direkten Bundessteuer natürlicher Personen sind für den BIF bestimmt.",
         source=SPEZ,
         source_url=SPEZ_URL,
         legal="Art. 87a Abs. 2c BV; BIFG",
         legal_url=BV_URL,
+        ziel_art="sonderrechnung",
     ),
     _rule(
         anchor="Verkehrsabgaben",
@@ -307,13 +324,14 @@ EARMARKS = [
         rule="CO₂-Sanktion für leichte Motorfahrzeuge in den NAF",
         purpose="NAF",
         purpose_label="Nationalstrassen (CO₂-Sanktion)",
-        expense_group="Verkehr",
-        expense_child="Strassenverkehr",
+        expense_group="NAF",
+        expense_child="NAF",
         note="Für die Sanktion führt die OGD-CSV keine eigene Zeile; Basis ist die CO₂-Einnahme, der Betrag bleibt kuratiert.",
         source=SPEZ,
         source_url=SPEZ_URL,
         legal="CO₂-Gesetz Art. 37",
         legal_url="https://www.fedlex.admin.ch/eli/cc/2012/855/de",
+        ziel_art="sonderrechnung",
     ),
     _rule(
         anchor="Lenkungsabgaben",
@@ -323,13 +341,14 @@ EARMARKS = [
         rule="VOC-/HEL-Lenkungsabgabe an die Rückverteilung",
         purpose="Klima",
         purpose_label="Rückverteilung (Lenkungsabgabe VOC/HEL)",
-        expense_group="Umwelt und Raumordnung",
-        expense_child="Umwelt",
+        expense_group="Rückverteilung",
+        expense_child="Rückverteilung",
         note="Die Lenkungsabgabe auf VOC und Heizöl wird an die Bevölkerung zurückverteilt.",
         source=SPEZ,
         source_url=SPEZ_URL,
         legal="USG Art. 35a, 35c",
         legal_url=BV_URL,
+        ziel_art="sonderrechnung",
     ),
     # 5 im Prototyp bestätigte Regeln.
     _rule(
@@ -396,21 +415,39 @@ EARMARKS = [
         legal="Art. 196 Abs. 1 DBG; Art. 128 Abs. 4 BV",
         legal_url="https://www.fedlex.admin.ch/eli/cc/1991/1184_1184_1184/de",
     ),
+    # Mineralölsteuer 2'936 = SFSV 1'264 (budget) + NAF-Zuschlag 1'672 (Sonderrechnung).
     _rule(
         anchor="Übrige Verbrauchssteuern",
         base="Mineralölsteuer",
-        amount=2936.0,
+        amount=1264.0,
         binding="Zweckbindung",
         rule="Strassenanteil der Mineralölsteuer an die Spezialfinanzierung Strassenverkehr",
         purpose="Strassen",
-        purpose_label="Strassen (Mineralölsteuer)",
+        purpose_label="Strassen (SFSV, Mineralölsteuer)",
         expense_group="Verkehr",
         expense_child="Strassenverkehr",
-        note="60 % der Grundsteuer und 100 % des Zuschlags (SFSV 1'264 + NAF-Zuschlag 1'672); die 10-%-Grundsteuer für den NAF ist 2025 null.",
+        note="SFSV-Anteil (60 % der Grundsteuer) innerhalb des Gesamthaushalts; der NAF-Zuschlag von 1'672 ist ein separates Sonderrechnungs-Band.",
         source=SPEZ,
         source_url=SPEZ_URL,
         legal="Art. 86 Abs. 3 BV; MinVG",
         legal_url="https://www.fedlex.admin.ch/eli/cc/1985/834_834_834/de",
+    ),
+    _rule(
+        anchor="Übrige Verbrauchssteuern",
+        base="Mineralölsteuer",
+        amount=1672.0,
+        binding="Zweckbindung",
+        rule="NAF-Zuschlag der Mineralölsteuer an den Nationalstrassenfonds",
+        purpose="NAF",
+        purpose_label="Nationalstrassen (Mineralölsteuer-Zuschlag)",
+        expense_group="NAF",
+        expense_child="NAF",
+        note="100 % des Zuschlags (1'672) an den NAF; die 10-%-Grundsteuer für den NAF ist 2025 null.",
+        source=SPEZ,
+        source_url=SPEZ_URL,
+        legal="Art. 86 Abs. 3 BV; MinVG",
+        legal_url="https://www.fedlex.admin.ch/eli/cc/1985/834_834_834/de",
+        ziel_art="sonderrechnung",
     ),
 ]
 
@@ -423,6 +460,7 @@ RULE_FIELDS = (
     "rule",
     "purpose",
     "purposeLabel",
+    "zielArt",
     "expenseGroup",
     "expenseChild",
     "note",
@@ -636,6 +674,17 @@ def check_rule_schema(number, rule):
         raise BuildError(
             f"Zweckbindungsregel {number}: Bindungsart «{rule['binding']}» unbekannt"
         )
+    if rule["zielArt"] not in ZIELARTEN:
+        raise BuildError(
+            f"Zweckbindungsregel {number}: Zielart «{rule['zielArt']}» unbekannt"
+        )
+    if rule["zielArt"] == "sonderrechnung" and (
+        rule["expenseGroup"] != rule["expenseChild"]
+    ):
+        raise BuildError(
+            f"Zweckbindungsregel {number}: Sonderrechnungs-Ziel «{rule['expenseGroup']}» "
+            f"muss in expenseGroup und expenseChild gleich heissen"
+        )
     for field in ("sourceUrl", "legalUrl"):
         if not rule[field].startswith("https://"):
             raise BuildError(
@@ -661,7 +710,7 @@ def collect_bases(income_rows):
 
 
 def attach_earmarks(budget, rows):
-    """FR-012: Anker, Basiszeile und Ziel jeder Regel hart prüfen."""
+    """FR-012: Anker, Basiszeile, Ziel und Bandsumme je Kind hart prüfen."""
     income_rows = [row for row in rows if row["topic"] == TOPIC_INCOME]
     bases = collect_bases(income_rows)
     visible = {
@@ -670,12 +719,14 @@ def attach_earmarks(budget, rows):
         if row["category_level"] in (str(INCOME_GROUP_LEVEL), str(INCOME_ITEM_LEVEL))
     }
     targets = {
-        (group["name"], child["name"])
+        (group["name"], child["name"]): child["value"]
         for group in budget["expenses"]["children"]
         for child in group.get("children", [])
     }
 
     rules = []
+    band_by_child = {}
+    sonder_totals = {}
     for number, rule in enumerate(EARMARKS, start=1):
         check_rule_schema(number, rule)
         if rule["base"] not in bases:
@@ -689,17 +740,37 @@ def attach_earmarks(budget, rows):
                 f"sichtbarer Knoten im Topic «{TOPIC_INCOME}»"
             )
         target = (rule["expenseGroup"], rule["expenseChild"])
-        if target not in targets:
-            raise BuildError(
-                f"Zweckbindungsregel {number}: Ziel «{rule['expenseGroup']} › "
-                f"{rule['expenseChild']}» fehlt im Topic «{TOPIC_EXPENSE}»"
-            )
+        if rule["zielArt"] == "budget":
+            if target not in targets:
+                raise BuildError(
+                    f"Zweckbindungsregel {number}: Ziel «{rule['expenseGroup']} › "
+                    f"{rule['expenseChild']}» fehlt im Topic «{TOPIC_EXPENSE}»"
+                )
+            key = rule["expenseChild"]
+            band_by_child[key] = round(band_by_child.get(key, 0.0) + rule["amount"], 1)
+        else:
+            name = rule["expenseGroup"]
+            sonder_totals[name] = round(sonder_totals.get(name, 0.0) + rule["amount"], 1)
         values = dict(rule)
         values["baseValue"] = bases[rule["base"]]
         rules.append({field: values[field] for field in RULE_FIELDS})
 
+    for (group, child), child_value in targets.items():
+        band_sum = band_by_child.get(child, 0.0)
+        if band_sum > child_value + tolerance(child_value):
+            raise BuildError(
+                f"Zweckbindungen: {group} › {child}: Bandsumme {band_sum} übersteigt "
+                f"Kindwert {child_value} Mio. CHF"
+            )
+
     budget["earmarks"] = rules
     budget["earmarksTotal"] = round(sum(rule["amount"] for rule in rules), 1)
+    budget["sonderrechnungen"] = [
+        {"name": name, "note": SONDERRECHNUNG_NOTE, "total": total}
+        for name, total in sorted(
+            sonder_totals.items(), key=lambda item: (-item[1], item[0])
+        )
+    ]
 
 
 def build(csv_path, out_path):

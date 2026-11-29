@@ -5,7 +5,9 @@
  *
  * FR-005: Bänder je Regel vom Anker (sichtbare Einnahme) zum Ausgabenziel; der
  * Bandbetrag wird vom Steuer-→-Bund-Fluss abgezogen, nie doppelt gezählt.
- * FR-007: Ausschnitt-Summen samt Anteil; unsichtbarer Restausgleich im Fokus.
+ * Zwei Zielarten: «budget» (Konto der Bundesrechnung) und «sonderrechnung»
+ * (eigener rechter Zielknoten ausserhalb des Ausgaben-Totals, nur Band-Zufluss).
+ * FR-007: Ausschnitt-Summen samt Anteil; unsichtbarer Restausgleich.
  * FR-008: Im Ausgaben-Fokus nur beitragende Fiskalsteuern, übrige Einnahmen
  * als ein Restknoten «Übrige Einnahmen».
  *
@@ -20,8 +22,9 @@
  * @property {string} id stabile Kanten-Referenz
  * @property {string} name Anzeigename
  * @property {number} value Mio. CHF
- * @property {"income"|"expense"|"bund"|"residual"|"focus"|"summary"|"hidden"} kind
+ * @property {"income"|"expense"|"bund"|"residual"|"focus"|"summary"|"sonderrechnung"|"hidden"} kind
  * @property {"income"|"center"|"expense"} side
+ * @property {string} [note] Zusatz für Sonderrechnungs-Ziele (Tooltip)
  *
  * @typedef {Object} ModelEdge
  * @property {string} source Knoten-ID
@@ -32,8 +35,9 @@
  *
  * @typedef {Object} ModelBand
  * @property {string} anchor Einnahme-Knoten (Regel-Anker)
- * @property {string} target Ausgaben-Ziel (Aufgabengebiet)
- * @property {string} child Ausgaben-Ziel (Unterebene)
+ * @property {string} target Ausgaben-Ziel (Aufgabengebiet oder Sonderrechnung)
+ * @property {string} child Ausgaben-Ziel (Unterebene oder Sonderrechnung)
+ * @property {"budget"|"sonderrechnung"} zielArt Zielart
  * @property {string} purpose Zweck
  * @property {string} purposeLabel Label des Zwecks
  * @property {string} binding Bindungsart
@@ -60,9 +64,11 @@ const SUMMARY_ID = "summary";
 const HIDDEN_ID = "hidden:rest";
 const INCOME_PREFIX = "income:";
 const EXPENSE_PREFIX = "expense:";
+const SONDER_PREFIX = "sonder:";
 const FOCUS_PREFIX = "focus:";
 const RESIDUAL_ID = INCOME_PREFIX + RESIDUAL_INCOME;
-const EPSILON = 0.05;
+const FLOW_EPSILON = 0.05;
+const SONDERRECHNUNG_NOTE = "Sonderrechnung, ausserhalb der Bundesrechnung";
 
 /**
  * @param {Record<string, any> | null | undefined} node
@@ -146,14 +152,16 @@ function incomeNodes(budget) {
 
 /**
  * Bänder je Regel: Anker → Ausgaben-Ziel, gruppiert nach Anker/Zweck/Ziel.
+ * Sonderrechnungs-Bänder zählen nur zu ihrem Zielknoten, nie zu `byExpense`.
  * @param {Record<string, any>} budget
- * @returns {{bands: Array<Record<string, any>>, outBySource: Record<string, number>, byExpense: Record<string, {value: number, band: number}>, total: number}}
+ * @returns {{bands: Array<Record<string, any>>, outBySource: Record<string, number>, byExpense: Record<string, {value: number, band: number}>, sonderByTarget: Record<string, number>, total: number}}
  */
 export function computeBands(budget) {
   const bands = [];
   const index = new Map();
   const outBySource = {};
   const byExpense = {};
+  const sonderByTarget = {};
 
   for (const group of childrenOf(budget.expenses)) {
     for (const child of childrenOf(group)) {
@@ -170,6 +178,7 @@ export function computeBands(budget) {
         anchor: rule.anchor,
         target: rule.expenseGroup,
         child: rule.expenseChild,
+        zielArt: rule.zielArt === "sonderrechnung" ? "sonderrechnung" : "budget",
         purpose: rule.purpose,
         purposeLabel: rule.purposeLabel,
         binding: rule.binding,
@@ -182,12 +191,22 @@ export function computeBands(budget) {
     band.amount = add(band.amount, rule.amount);
     band.rules.push(rule);
     outBySource[rule.anchor] = add(outBySource[rule.anchor], rule.amount);
+    if (band.zielArt === "sonderrechnung") {
+      sonderByTarget[band.target] = add(sonderByTarget[band.target], rule.amount);
+      continue;
+    }
     const expense = byExpense[rule.expenseChild] || { value: 0, band: 0 };
     expense.band = add(expense.band, rule.amount);
     byExpense[rule.expenseChild] = expense;
   }
 
-  return { bands, outBySource, byExpense, total: sumBy(rules, (rule) => rule.amount) };
+  return {
+    bands,
+    outBySource,
+    byExpense,
+    sonderByTarget,
+    total: sumBy(rules, (rule) => rule.amount),
+  };
 }
 
 /**
@@ -217,12 +236,75 @@ function groupBands(bands) {
 }
 
 /**
+ * Band-Label pro Ziel (S3: Übersicht und Ausgaben-Fokus teilen den Aufbau).
+ * @param {Record<string, any>} band
+ * @param {string} target Anzeige-Ziel im Label
+ * @returns {Record<string, any>}
+ */
+function bandLabel(band, target) {
+  return makeLabel("band", band.purposeLabel, band.amount, "left", {
+    target,
+    purpose: band.purpose,
+    binding: band.binding,
+    rules: band.rules,
+  });
+}
+
+/**
+ * Note je Sonderrechnungs-Ziel aus der Datendatei.
+ * @param {Record<string, any>} budget
+ * @returns {Map<string, string>}
+ */
+function sonderNotes(budget) {
+  const notes = new Map();
+  const list = Array.isArray(budget.sonderrechnungen) ? budget.sonderrechnungen : [];
+  for (const item of list) {
+    if (item && item.name) notes.set(item.name, item.note || SONDERRECHNUNG_NOTE);
+  }
+  return notes;
+}
+
+/**
+ * FR-007: unsichtbarer Restausgleich der Mitte, damit Bund ein = aus bleibt.
+ * @param {Array<Record<string, any>>} nodes
+ * @param {Array<Record<string, any>>} edges
+ * @returns {number} Betrag des Restausgleichs (0 wenn ausgeglichen)
+ */
+function balanceBund(nodes, edges) {
+  let inflow = 0;
+  let outflow = 0;
+  for (const edge of edges) {
+    if (edge.target === BUND_ID) inflow = add(inflow, edge.value);
+    if (edge.source === BUND_ID) outflow = add(outflow, edge.value);
+  }
+  const diff = round1(inflow - outflow);
+  if (Math.abs(diff) <= FLOW_EPSILON) return 0;
+
+  const value = Math.abs(diff);
+  nodes.push({
+    id: HIDDEN_ID,
+    name: "Restausgleich",
+    value,
+    kind: "hidden",
+    side: diff > 0 ? "expense" : "income",
+  });
+  edges.push({
+    source: diff > 0 ? BUND_ID : HIDDEN_ID,
+    target: diff > 0 ? HIDDEN_ID : BUND_ID,
+    value,
+    kind: "hidden",
+  });
+  return value;
+}
+
+/**
  * Gesamtübersicht: Einnahmen links, Bund in der Mitte, Ausgaben rechts.
  * @param {Record<string, any>} budget
  * @returns {Record<string, any>}
  */
 export function buildOverview(budget) {
-  const { bands, outBySource, byExpense } = computeBands(budget);
+  const { bands, outBySource, byExpense, sonderByTarget } = computeBands(budget);
+  const notes = sonderNotes(budget);
   const nodes = [];
   const edges = [];
   const labels = [];
@@ -230,7 +312,7 @@ export function buildOverview(budget) {
   for (const node of incomeNodes(budget)) {
     nodes.push(node);
     const toBund = round1(node.value - (outBySource[node.name] || 0));
-    if (toBund > EPSILON) {
+    if (toBund > FLOW_EPSILON) {
       edges.push({ source: node.id, target: BUND_ID, value: toBund, kind: "pool" });
     }
     labels.push(makeLabel("income", node.name, node.value, "left", { id: node.id }));
@@ -246,35 +328,44 @@ export function buildOverview(budget) {
 
   const bandByExpense = {};
   for (const band of bands) {
+    if (band.zielArt === "sonderrechnung") continue;
     bandByExpense[band.target] = add(bandByExpense[band.target], band.amount);
   }
   for (const group of childrenOf(budget.expenses)) {
     const id = nodeId(EXPENSE_PREFIX, group.name);
     nodes.push({ id, name: group.name, value: group.value, kind: "expense", side: "expense" });
     const fromBund = round1(group.value - (bandByExpense[group.name] || 0));
-    if (fromBund > EPSILON) {
+    if (fromBund > FLOW_EPSILON) {
       edges.push({ source: BUND_ID, target: id, value: fromBund, kind: "pool" });
     }
     labels.push(makeLabel("expense", group.name, group.value, "right", { id }));
   }
 
+  for (const [name, value] of Object.entries(sonderByTarget)) {
+    nodes.push({
+      id: nodeId(SONDER_PREFIX, name),
+      name,
+      value,
+      kind: "sonderrechnung",
+      side: "expense",
+      note: notes.get(name) || SONDERRECHNUNG_NOTE,
+    });
+  }
+
   for (const band of bands) {
+    const sonder = band.zielArt === "sonderrechnung";
     edges.push({
       source: nodeId(INCOME_PREFIX, band.anchor),
-      target: nodeId(EXPENSE_PREFIX, band.target),
+      target: nodeId(sonder ? SONDER_PREFIX : EXPENSE_PREFIX, band.target),
       value: band.amount,
       kind: "band",
       band,
     });
-    labels.push(
-      makeLabel("band", band.purposeLabel, band.amount, "left", {
-        target: band.target,
-        purpose: band.purpose,
-        binding: band.binding,
-        rules: band.rules,
-      }),
-    );
+    // Band-Label links; der Sonderrechnungs-Zielknoten selbst bleibt unbeschriftet.
+    labels.push(bandLabel(band, band.target));
   }
+
+  const hiddenRest = balanceBund(nodes, edges);
 
   return {
     mode: "overview",
@@ -290,7 +381,7 @@ export function buildOverview(budget) {
     excerpt: null,
     flows: null,
     residual: null,
-    hiddenRest: null,
+    hiddenRest,
   };
 }
 
@@ -315,13 +406,17 @@ export function buildExpenseFocus(budget, name) {
     rules.some(
       (rule) =>
         rule.anchor === tax.name &&
+        rule.zielArt !== "sonderrechnung" &&
         rule.expenseGroup === group.name &&
         childNames.has(rule.expenseChild),
     ),
   );
   const relevantNames = new Set(relevant.map((tax) => tax.name));
   const focusBands = computed.bands.filter(
-    (band) => relevantNames.has(band.anchor) && band.target === group.name,
+    (band) =>
+      band.zielArt !== "sonderrechnung" &&
+      relevantNames.has(band.anchor) &&
+      band.target === group.name,
   );
 
   const outBySource = {};
@@ -340,7 +435,7 @@ export function buildExpenseFocus(budget, name) {
     const id = nodeId(INCOME_PREFIX, tax.name);
     nodes.push({ id, name: tax.name, value: tax.value, kind: "income", side: "income" });
     const toBund = round1(tax.value - (outBySource[tax.name] || 0));
-    if (toBund > EPSILON) {
+    if (toBund > FLOW_EPSILON) {
       edges.push({ source: id, target: BUND_ID, value: toBund, kind: "pool" });
       bundIn = add(bundIn, toBund);
     }
@@ -348,7 +443,7 @@ export function buildExpenseFocus(budget, name) {
   }
 
   const residual = round1(budget.totals.income - sumBy(relevant));
-  if (residual > EPSILON) {
+  if (residual > FLOW_EPSILON) {
     nodes.push({
       id: RESIDUAL_ID,
       name: RESIDUAL_INCOME,
@@ -373,7 +468,7 @@ export function buildExpenseFocus(budget, name) {
     const id = nodeId(EXPENSE_PREFIX, child.name);
     nodes.push({ id, name: child.name, value: child.value, kind: "expense", side: "expense" });
     const fromBund = round1(child.value - (childBands[child.name] || 0));
-    if (fromBund > EPSILON) {
+    if (fromBund > FLOW_EPSILON) {
       edges.push({ source: BUND_ID, target: id, value: fromBund, kind: "pool" });
     }
     labels.push(makeLabel("expense", child.name, child.value, "right", { id }));
@@ -387,19 +482,12 @@ export function buildExpenseFocus(budget, name) {
       kind: "band",
       band,
     });
-    labels.push(
-      makeLabel("band", band.purposeLabel, band.amount, "left", {
-        target: band.child,
-        purpose: band.purpose,
-        binding: band.binding,
-        rules: band.rules,
-      }),
-    );
+    labels.push(bandLabel(band, band.child));
   }
 
   const focusPool = round1(group.value - sumBy(children, (child) => childBands[child.name] || 0));
   const hiddenRest = round1(bundIn - focusPool);
-  if (hiddenRest > EPSILON) {
+  if (hiddenRest > FLOW_EPSILON) {
     nodes.push({
       id: HIDDEN_ID,
       name: "Übrige Ausgaben (ausgeblendet)",
@@ -489,10 +577,10 @@ export function buildIncomeFocus(budget, name) {
   });
   labels.push(makeLabel("summary", SUMMARY_EXPENSES, value, "right", { id: SUMMARY_ID }));
 
-  if (bandTotal > EPSILON) {
+  if (bandTotal > FLOW_EPSILON) {
     edges.push({ source: focusId, target: SUMMARY_ID, value: bandTotal, kind: "band" });
   }
-  if (toBund > EPSILON) {
+  if (toBund > FLOW_EPSILON) {
     edges.push({ source: focusId, target: SUMMARY_ID, value: toBund, kind: "pool" });
   }
 

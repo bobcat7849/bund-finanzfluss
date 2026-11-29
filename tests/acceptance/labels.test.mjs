@@ -171,6 +171,58 @@ test("TC-6.3/6.4 (FR-003) Spalten, Gruppierung und keine Überlappung bei 1440",
   await page.close();
 });
 
+test("FR-003 Verankerung: Band-Etiketten sitzen am Hauptband (max. Abweichung)", async () => {
+  const page = await openPage(browser, PROD, { width: 1440, height: 900 });
+  await page.waitFor(PROD_READY);
+
+  const drift = await page.evaluate(`(async () => {
+    const { bandLabelGroups, readLayout } = await import("/js/labels.js");
+    const { buildModel } = await import("/js/model.js");
+    const instance = window.echarts.getInstanceByDom(document.getElementById("chart"));
+    const model = buildModel(BUDGET, null);
+    const layout = readLayout(instance);
+    if (!layout) return null;
+    const wrap = document.getElementById("chart-wrap").getBoundingClientRect();
+    const anchors = new Map();
+    for (const group of bandLabelGroups(model)) {
+      const main = group.main;
+      if (!main) continue;
+      const source = layout.nodes.get(main.source);
+      if (!source) continue;
+      let y = source.center;
+      for (const edge of layout.edges || []) {
+        const line = typeof edge.getLayout === "function" ? edge.getLayout() : null;
+        if (!line) continue;
+        const entries = [...layout.nodes.entries()];
+        const from = entries.find(([, node]) => node.index === edge.node1.dataIndex);
+        const to = entries.find(([, node]) => node.index === edge.node2.dataIndex);
+        if (from && to && from[0] === main.source && to[0] === main.target) {
+          y = layout.info.y + source.layout.y + line.sy + line.dy / 2;
+          break;
+        }
+      }
+      anchors.set(group.target, y);
+    }
+    return [...document.querySelectorAll("#chart-labels .label--band")].map((el) => {
+      const rect = el.getBoundingClientRect();
+      const anchor = anchors.get(el.dataset.name);
+      return {
+        name: el.dataset.name,
+        drift: anchor === undefined ? null : Math.abs(rect.top + rect.height / 2 - (wrap.top + anchor)),
+      };
+    });
+  })()`);
+
+  assert.ok(drift, "Layout nicht gelesen");
+  for (const row of drift) {
+    assert.ok(
+      row.drift !== null && row.drift <= 80,
+      `Band-Label «${row.name}» ${Math.round(row.drift)} px vom Hauptband entfernt`,
+    );
+  }
+  await page.close();
+});
+
 test("TC-6.5 (FR-004) Tooltip-Inhalt, Quellenlinks und Hover-Sync", async () => {
   const page = await openPage(browser, LABELS_URL, { width: 1440, height: 900 });
   await page.waitFor(READY);
@@ -872,7 +924,11 @@ test("TC-8.1 (FR-005) Legende: Betrag, Anteil, zwei Flussarten und Farbproben", 
   assert.match(legend.flow, /Grau: normaler Fluss über den Bundespool/);
   assert.match(legend.flow, /Bernstein: zweckgebunden direkt zum Ziel/);
   assert.match(legend.bandGradient, /rgb\(165, 104, 3\)|rgb\(138, 86, 2\)/);
-  assert.equal(legend.poolColor, "rgb(213, 222, 225)");
+  // Chromium löst die Token-Farbe je nach Version als rgb() oder color(srgb) auf.
+  assert.match(
+    legend.poolColor,
+    /^(?:rgb\(185, 200, 203\)|color\(srgb 0\.72549\d* 0\.78431\d* 0\.79607\d*\))$/,
+  );
 
   // 390 px (NFR-004): Legende bleibt sichtbar und nennt die Werte.
   await page.viewport(390, 800);
@@ -1417,9 +1473,12 @@ test("TC-9.3 (FR-004/NFR-003/004) Touch: erster Tap Tooltip, zweiter Tap Fokus",
   assert.ok(bandName, "kein sichtbares Band-Label bei 390 px");
   const band = await page.waitFor(labelPointExpression("band", bandName));
   await page.tap(band.x, band.y);
+  // Die Bindungsart bestimmt den Vorspann: «Zweckbindung:» oder, bei
+  // Kantonsanteilen, «Kantonsanteil:» (js/tooltips.js bandTooltip).
   await page.waitFor(`(() => {
     const tip = document.getElementById("chart-tip");
-    return !tip.hidden && tip.textContent.includes("Zweckbindung") && tip.textContent.includes("Quelle:");
+    return !tip.hidden && /(Zweckbindung|Kantonsanteil):/.test(tip.textContent) &&
+      tip.textContent.includes("Quelle:");
   })()`);
   await page.tap(band.x, band.y);
   await settle(page);

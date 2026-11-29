@@ -594,5 +594,5 @@ test("Palette spiegelt die CSS-Tokens aus css/base.css (NFR-006)", () => {
   assert.equal(PALETTE.bund, token("ink"));
   assert.equal(PALETTE.expense, token("muted"));
   assert.equal(PALETTE.band, token("earmark-band"));
-  assert.equal(PALETTE.link, token("rule"));
+  assert.equal(PALETTE.link, token("flow"));
 });

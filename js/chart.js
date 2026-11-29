@@ -30,7 +30,7 @@ export const PALETTE = Object.freeze({
   expense: "#586a71", // --muted
   rest: "#8a9a9e", // «Übrige Einnahmen»/Ausschnitt
   band: "#8a5602", // --earmark-band
-  link: "#d5dee1", // --rule
+  link: "#b9c8cb", // --flow
 });
 
 const NODE_COLORS = Object.freeze({
@@ -122,7 +122,7 @@ function edgeData(edge) {
     silent: hidden,
     lineStyle: {
       color: band ? PALETTE.band : PALETTE.link,
-      opacity: hidden ? 0 : band ? 0.8 : 0.45,
+      opacity: hidden ? 0 : 1,
       curveness: 0.5,
     },
   };
@@ -195,7 +195,7 @@ export function buildOptions(modelView, options = {}) {
         layoutIterations: 24,
         nodeAlign: "justify",
         nodeWidth: 14,
-        nodeGap: 12,
+        nodeGap: 16,
         left: gutter,
         right: gutter,
         top: 8,
@@ -203,7 +203,7 @@ export function buildOptions(modelView, options = {}) {
         draggable: false,
         emphasis: { focus: "adjacency", label: { show: false } },
         label: { show: false },
-        lineStyle: { color: PALETTE.link, opacity: 0.45, curveness: 0.5 },
+        lineStyle: { color: PALETTE.link, opacity: 1, curveness: 0.5 },
         data,
         links,
       },

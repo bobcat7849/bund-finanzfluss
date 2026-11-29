@@ -49,8 +49,8 @@ Kontrast (gemessen, WCAG 2.1 AA):
 | Band-Label `--earmark` auf Weiss | 6.92:1 |
 | Labels `--ink` auf Weiss | 16.06:1 |
 | Tooltip weiss auf `#0d1f26` (auch `tip__muted`/`tip__small`) | 10.64:1 |
-| Bernstein-Band auf Chart-Fläche (Deckkraft 0,8) | 4.00:1 |
-| Bernstein-Band auf grauem Fluss (Deckkraft 0,8) | 3.22:1 |
+| Bernstein-Band auf Chart-Fläche (Deckkraft 1,0) | 6.15:1 |
+| Bernstein-Band auf grauem Fluss `--flow` (Deckkraft 1,0) | 3.57:1 |
 
 Manueller Gerätepass vor dem Launch (nicht CI-fähig, braucht Safari/WebKit und echte Geräte; ohne Safari-Zugang als `needs-human` melden):
 

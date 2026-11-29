@@ -6,6 +6,7 @@
   --ink: #0f242b;
   --muted: #586a71;
   --rule: #d5dee1;
+  --flow: #b9c8cb;
   --paper: #f4f6f6;
   --panel: #ffffff;
   --accent: #14606e;
@@ -191,7 +192,7 @@ button {
   margin-top: 3px;
   border: 1px solid var(--muted);
   border-radius: 2px;
-  background: var(--rule);
+  background: var(--flow);
 }
 
 .legend b {

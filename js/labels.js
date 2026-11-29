@@ -24,7 +24,7 @@ import { STRINGS } from "./strings.js";
 import { bandTooltip, nodeTooltip } from "./tooltips.js";
 
 /** Minimaler vertikaler Abstand zweier Labels derselben Spalte (px). */
-export const LABEL_STEP = 18;
+export const LABEL_STEP = 15;
 /** Engerer Schritt im Mobil-Modus (kleinere Schrift, NFR-004). */
 export const NARROW_LABEL_STEP = 14;
 /** Oberer Rand der Label-Fläche (px). */
@@ -35,9 +35,11 @@ export const LABEL_MARGIN = 6;
 export const NARROW_WIDTH = 720;
 
 /**
- * Stapelt Labels einer Spalte anti-kollidierend: sortiert nach gewünschter
- * y-Position, hält den Mindestabstand `step` ein und zieht den Schwanz vom
- * unteren Rand zurück, damit der Block in `[minY, maxY]` bleibt.
+ * Stapelt Labels einer Spalte kollisionsfrei: sortiert nach gewünschter
+ * y-Position, hält den Mindestabstand ein — Schritt `step`, bei Überlauf der
+ * Spalte gleichmässig verengt — und verteilt den nötigen Ausgleich nach
+ * kleinsten Quadraten (isotone Ausgleichsrechnung), sodass jede Pille möglichst
+ * nah an ihrem Anker (Band bzw. Knoten) und in `[minY, maxY]` bleibt.
  * @param {Array<{y: number} & Record<string, any>>} entries
  * @param {{step?: number, minY?: number, maxY?: number}} [options]
  * @returns {Array<{y: number} & Record<string, any>>}
@@ -49,21 +51,58 @@ export function stackLabels(entries, options = {}) {
   const sorted = (Array.isArray(entries) ? entries : [])
     .map((entry) => Object.assign({}, entry))
     .sort((a, b) => a.y - b.y);
+  const count = sorted.length;
+  if (!count) return sorted;
 
-  let next = minY;
+  // Engt den Schritt ein, wenn die Spalte die Wunschschritte nicht hergibt;
+  // so bleibt jede Pille in der Fläche, statt am Rand herauszulaufen.
+  const span = Number.isFinite(maxY) ? maxY - minY : Infinity;
+  const fit = count > 1 && Number.isFinite(span) ? span / (count - 1) : Infinity;
+  const gap = Math.min(step, fit);
+
   for (const entry of sorted) {
     const desired = Number.isFinite(entry.y) ? entry.y : minY;
-    entry.y = Math.max(desired, next);
-    next = entry.y + step;
+    entry.y = Number.isFinite(maxY)
+      ? Math.max(minY, Math.min(desired, maxY))
+      : Math.max(minY, desired);
   }
 
-  if (sorted.length && Number.isFinite(maxY)) {
-    // Rückwärts vom unteren Rand: den Schwanz in die Fläche ziehen, ohne den
-    // Mindestabstand zu verletzen (Wunschpositionen unterhalb von maxY).
+  // Isotone Ausgleichsrechnung (PAVA): mit z = y − i·gap ist «Abstand ≥ gap»
+  // genau die Monotonie von z; PAVA liefert die kleinste-Quadrate-Platzierung.
+  const offsets = sorted.map((entry, index) => index * gap);
+  const blocks = [];
+  for (let index = 0; index < count; index += 1) {
+    blocks.push({ sum: sorted[index].y - offsets[index], count: 1 });
+    while (blocks.length > 1) {
+      const last = blocks[blocks.length - 1];
+      const prev = blocks[blocks.length - 2];
+      if (prev.sum / prev.count <= last.sum / last.count) break;
+      blocks.pop();
+      blocks.pop();
+      blocks.push({ sum: prev.sum + last.sum, count: prev.count + last.count });
+    }
+  }
+  const levelled = [];
+  for (const block of blocks) {
+    const mean = block.sum / block.count;
+    for (let k = 0; k < block.count; k += 1) levelled.push(mean);
+  }
+  for (let index = 0; index < count; index += 1) {
+    sorted[index].y = levelled[index] + offsets[index];
+  }
+
+  // Flächengrenzen: erster Eintrag ≥ minY, letzter ≤ maxY; die monotone Folge
+  // zieht die übrigen mit, ohne die Ausgleichslage spürbar zu verrücken.
+  let previous = minY - gap;
+  for (const entry of sorted) {
+    entry.y = Math.max(entry.y, previous + gap);
+    previous = entry.y;
+  }
+  if (Number.isFinite(maxY)) {
     let limit = maxY;
-    for (let index = sorted.length - 1; index >= 0; index -= 1) {
+    for (let index = count - 1; index >= 0; index -= 1) {
       if (sorted[index].y > limit) sorted[index].y = limit;
-      limit = sorted[index].y - step;
+      limit = sorted[index].y - gap;
     }
   }
   return sorted;

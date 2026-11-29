@@ -13,3 +13,5 @@
 | Sonderrechnung | Sonderrechnung oder Spezialfinanzierung ausserhalb der Erfolgsrechnung des Bundes (z. B. Nationalstrassen- und Bahninfrastrukturfonds, Netzzuschlagsfonds); ihr Zielknoten steht im Diagramm ausserhalb des Ausgaben-Totals und ist im Tooltip entsprechend vermerkt. | Spezialfonds (unspezifisch) |
 | Besucher/in | Person der Öffentlichkeit, die die Seite ohne Anmeldung liest; einzige Rolle der Oberfläche. | |
 | Betreuer/in | Person, die den Datenbuild ausführt, die Zweckbindungsregeln pflegt und die Veröffentlichung anstösst; keine Rolle der Oberfläche. | |
+| Anker | Sichtbarer Einnahme-Knoten, von dem zweckgebundene Bänder abzweigen; die Summe seiner Bänder übersteigt seinen Wert nicht. | |
+| Offenheit | Differenz zwischen einem EFV-Kontrolltotal und den Bandsummen der Zweckbindungen; im Diagramm ausgewiesen, nicht weggebucht. | Restposten |

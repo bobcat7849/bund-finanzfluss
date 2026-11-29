@@ -383,3 +383,385 @@ test("TC-6.6/6.7 (Platzierung) Resize, Fokus, Bund-Klick und Mobil-Tooltip", asy
   assert.equal(mobileTip.beside, false, "Mobil-Tooltip steht neben statt über/unter dem Label");
   await page.close();
 });
+
+/* ---------- Fokus-Modus auf der Produktionsseite (#7 / [#1.6]) ----------
+ * Testdesign: QA-Kommentar auf Issue #7 (TC-7.2…TC-7.7). Die Seiteninhalte
+ * kommen aus index.html und js/main.js; das Modell aus js/model.js dient als
+ * Orakel für Labels, Summen und Brotkrume (FR-006, FR-007).
+ */
+
+const PROD = `${BASE}/index.html`;
+const PROD_READY = `Boolean(window.echarts &&
+  window.echarts.getInstanceByDom(document.getElementById("chart")) &&
+  document.querySelectorAll("#chart-labels .label").length > 5 &&
+  document.getElementById("crumb").textContent !== "")`;
+
+const PROD_STATE = `(() => {
+  const legend = document.getElementById("legend");
+  const notes = document.getElementById("notes");
+  const back = document.getElementById("back");
+  const crumb = document.getElementById("crumb");
+  const hint = document.getElementById("hint");
+  const legendRect = legend.getBoundingClientRect();
+  const notesRect = notes.getBoundingClientRect();
+  return {
+    crumb: crumb.textContent,
+    hint: hint.textContent,
+    backHidden: back.hidden,
+    legendHidden: legend.hidden,
+    legendVisible: legendRect.height > 0 && legendRect.width > 0,
+    notesHidden: notes.hidden,
+    notesVisible: notesRect.height > 0 && notesRect.width > 0,
+    labels: [...document.querySelectorAll("#chart-labels .label")].map((el) => ({
+      kind: el.dataset.kind,
+      name: el.dataset.name,
+      cls: el.className,
+    })),
+  };
+})()`;
+
+const PROD_GEOMETRY = `(() => {
+  const chartEl = document.getElementById("chart");
+  const wrap = document.getElementById("chart-wrap").getBoundingClientRect();
+  const instance = window.echarts.getInstanceByDom(chartEl);
+  const series = instance.getModel().getSeriesByIndex(0);
+  const data = series.getData();
+  const info = series.layoutInfo || { x: 0, y: 0 };
+  const box = chartEl.getBoundingClientRect();
+  const nodes = [];
+  for (let index = 0; index < data.count(); index += 1) {
+    const layout = data.getItemLayout(index);
+    if (!layout) continue;
+    nodes.push({
+      id: data.getName(index),
+      left: box.left + info.x + layout.x,
+      right: box.left + info.x + layout.x + layout.dx,
+      top: box.top + info.y + layout.y,
+      bottom: box.top + info.y + layout.y + layout.dy,
+    });
+  }
+  const labels = [...document.querySelectorAll("#chart-labels .label")].map((el) => {
+    const rect = el.getBoundingClientRect();
+    return {
+      kind: el.dataset.kind,
+      name: el.dataset.name,
+      left: rect.left,
+      right: rect.right,
+      top: rect.top,
+      bottom: rect.bottom,
+    };
+  });
+  const hits = nodes
+    .filter((node) => node.right >= Math.max(...nodes.map((item) => item.right)) - 1)
+    .map((node) => {
+      const hit = document.elementFromPoint(
+        (node.left + node.right) / 2,
+        (node.top + node.bottom) / 2,
+      );
+      return { id: node.id, tag: hit ? hit.tagName : null };
+    });
+  return {
+    wrap: { left: wrap.left, right: wrap.right, top: wrap.top, bottom: wrap.bottom },
+    nodes,
+    labels,
+    hits,
+    scrollWidth: document.documentElement.scrollWidth,
+    innerWidth: window.innerWidth,
+  };
+})()`;
+
+function labelPointExpression(kind, name) {
+  return `(() => {
+    const el = [...document.querySelectorAll("#chart-labels .label")]
+      .find((item) => item.dataset.kind === ${JSON.stringify(kind)} &&
+        item.dataset.name === ${JSON.stringify(name)});
+    if (!el) return null;
+    const rect = el.getBoundingClientRect();
+    return { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 };
+  })()`;
+}
+
+function nodePointExpression(id) {
+  return `(() => {
+    const chartEl = document.getElementById("chart");
+    const instance = window.echarts.getInstanceByDom(chartEl);
+    const series = instance.getModel().getSeriesByIndex(0);
+    const data = series.getData();
+    const info = series.layoutInfo || { x: 0, y: 0 };
+    const box = chartEl.getBoundingClientRect();
+    for (let index = 0; index < data.count(); index += 1) {
+      if (data.getName(index) !== ${JSON.stringify(id)}) continue;
+      const layout = data.getItemLayout(index);
+      return {
+        x: box.left + info.x + layout.x + layout.dx / 2,
+        y: box.top + info.y + layout.y + layout.dy / 2,
+      };
+    }
+    return null;
+  })()`;
+}
+
+async function clickLabel(page, kind, name) {
+  const point = await page.waitFor(labelPointExpression(kind, name));
+  await page.click(point.x, point.y);
+}
+
+async function modelFor(page, focus) {
+  return page.evaluate(`(async () => {
+    const { buildModel } = await import("/js/model.js");
+    const { STRINGS } = await import("/js/strings.js");
+    const model = buildModel(BUDGET, ${JSON.stringify(focus)});
+    return {
+      labels: model.labels.map((label) => ({
+        kind: label.kind,
+        name: label.kind === "band" ? label.target || label.name : label.name,
+      })),
+      nodes: model.nodes.map((node) => ({
+        id: node.id, name: node.name, value: node.value, kind: node.kind,
+      })),
+      edges: model.edges.map((edge) => ({
+        source: edge.source, target: edge.target, value: edge.value, kind: edge.kind,
+      })),
+      excerpt: model.excerpt,
+      flows: model.flows,
+      totals: model.totals,
+      expectedCrumb: model.excerpt
+        ? STRINGS.crumbFocus({
+            side: model.mode === "income" ? "income" : "expense",
+            name: model.excerpt.name || (model.focus && model.focus.name),
+            value: model.excerpt.value,
+            total: model.excerpt.total,
+          })
+        : STRINGS.crumbLevel1,
+    };
+  })()`);
+}
+
+function domLabelKeys(state) {
+  return [...new Set(state.labels.map((label) => `${label.kind}:${label.name}`))].sort();
+}
+
+function modelLabelKeys(model) {
+  return [...new Set(model.labels.map((label) => `${label.kind}:${label.name}`))].sort();
+}
+
+function assertNoLabelNodeOverlap(geometry) {
+  for (const label of geometry.labels) {
+    for (const node of geometry.nodes) {
+      assert.ok(
+        !overlaps(label, node),
+        `Label «${label.name}» (${label.kind}) verdeckt Knoten ${node.id}`,
+      );
+    }
+  }
+}
+
+function productionErrors(page) {
+  return page
+    .consoleErrors()
+    .filter((line) => !/jsdelivr|ERR_|Failed to load resource|favicon/i.test(line));
+}
+
+test("TC-7.2/7.7 (FR-006) Label-Klick drillt, Hint wechselt, eine Ebene tief", async () => {
+  const page = await openPage(browser, PROD, { width: 1440, height: 900 });
+  await page.waitFor(PROD_READY);
+  const start = await page.evaluate(PROD_STATE);
+  assert.equal(start.hint, "Klick auf einen Knoten = Fokus");
+  assert.equal(start.backHidden, true);
+  assert.equal(start.legendVisible, true);
+  const overview = await modelFor(page, null);
+  assert.deepEqual(domLabelKeys(start), modelLabelKeys(overview));
+
+  const traffic = start.labels.find((label) => label.kind === "expense" && label.name === "Verkehr");
+  assert.ok(traffic, "Verkehr-Label fehlt");
+
+  await clickLabel(page, "expense", "Verkehr");
+  await page.waitFor(`document.getElementById("crumb").textContent.includes("Verkehr")`);
+  await page.waitFor(
+    `document.querySelectorAll("#chart-labels .label--right").length > 0 &&
+     document.getElementById("back").hidden === false`,
+  );
+  const focused = await page.evaluate(PROD_STATE);
+  const trafficModel = await modelFor(page, { side: "expense", name: "Verkehr" });
+
+  assert.equal(focused.hint, "Klick auf den Mittelknoten = zurück");
+  assert.equal(focused.backHidden, false);
+  assert.equal(focused.legendHidden, true, "Legende bleibt im Fokus sichtbar");
+  assert.equal(focused.legendVisible, false);
+  assert.equal(focused.notesHidden, true, "Fussnoten bleiben im Fokus sichtbar");
+  assert.equal(focused.crumb, trafficModel.expectedCrumb);
+  assert.match(
+    focused.crumb,
+    /^Ausgaben › Verkehr · Ausschnitt 11'676 von 87'570 · 13\.3 %$/,
+  );
+  assert.deepEqual(domLabelKeys(focused), modelLabelKeys(trafficModel));
+  assert.ok(
+    focused.labels.some((label) => label.name === "Schienenverkehr und öffentlicher Verkehr"),
+    "Kind «Schienenverkehr und öffentlicher Verkehr» fehlt",
+  );
+  assert.ok(
+    focused.labels.some((label) => label.name === "Strassenverkehr"),
+    "Kind «Strassenverkehr» fehlt",
+  );
+
+  // Klick auf ein Kind im Fokus öffnet keine zweite Ebene (FR-006).
+  const beforeChild = await page.evaluate(`document.getElementById("crumb").textContent`);
+  await clickLabel(page, "expense", "Strassenverkehr");
+  const afterChild = await page.evaluate(`document.getElementById("crumb").textContent`);
+  assert.equal(afterChild, beforeChild);
+
+  // «← zurück» stellt die Gesamtansicht vollständig her.
+  const back = await page.evaluate(`(() => {
+    const rect = document.getElementById("back").getBoundingClientRect();
+    return { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 };
+  })()`);
+  await page.click(back.x, back.y);
+  await page.waitFor(`document.getElementById("back").hidden === true`);
+  const restored = await page.evaluate(PROD_STATE);
+  assert.equal(restored.crumb, "Ebene 1 · Aufgabengebiete und Einnahmearten");
+  assert.equal(restored.hint, "Klick auf einen Knoten = Fokus");
+  assert.equal(restored.legendVisible, true, "Legende kommt nicht zurück");
+  assert.equal(restored.notesHidden, start.notesHidden, "Fussnoten-Sichtbarkeit nicht wiederhergestellt");
+  assert.deepEqual(domLabelKeys(restored), modelLabelKeys(overview));
+  assert.deepEqual(productionErrors(page), []);
+  await page.close();
+});
+
+test("TC-7.3/7.5 (FR-006/FR-007) Canvas-Klick, Brotkrume, Bund-Klick", async () => {
+  const page = await openPage(browser, PROD, { width: 1440, height: 900 });
+  await page.waitFor(PROD_READY);
+
+  const social = await page.waitFor(nodePointExpression("expense:Soziale Wohlfahrt"));
+  await page.click(social.x, social.y);
+  await page.waitFor(
+    `document.getElementById("crumb").textContent.includes("Soziale Wohlfahrt")`,
+  );
+  const crumb = await page.evaluate(`document.getElementById("crumb").textContent`);
+  assert.equal(
+    crumb,
+    "Ausgaben › Soziale Wohlfahrt · Ausschnitt 30'034 von 87'570 · 34.3 %",
+  );
+  const model = await modelFor(page, { side: "expense", name: "Soziale Wohlfahrt" });
+  assert.equal(crumb, model.expectedCrumb);
+  const focused = await page.evaluate(PROD_STATE);
+  assert.deepEqual(domLabelKeys(focused), modelLabelKeys(model));
+
+  // Bund-Knoten im Fokus führt zurück (FR-006).
+  const bund = await page.waitFor(nodePointExpression("bund"));
+  await page.click(bund.x, bund.y);
+  await page.waitFor(`document.getElementById("back").hidden === true`);
+  const back = await page.evaluate(PROD_STATE);
+  assert.equal(back.crumb, "Ebene 1 · Aufgabengebiete und Einnahmearten");
+  assert.equal(back.legendVisible, true);
+  assert.deepEqual(productionErrors(page), []);
+  await page.close();
+});
+
+test("TC-7.6 (FR-007) Summen und Brotkrume in Stichproben-Fokus", async () => {
+  const page = await openPage(browser, PROD, { width: 1440, height: 900 });
+  await page.waitFor(PROD_READY);
+
+  const samples = [
+    { kind: "expense", name: "Soziale Wohlfahrt" },
+    { kind: "expense", name: "Verkehr" },
+    { kind: "income", name: "Mehrwertsteuer" },
+  ];
+
+  for (const sample of samples) {
+    await clickLabel(page, sample.kind, sample.name);
+    await page.waitFor(
+      `document.getElementById("crumb").textContent.includes(${JSON.stringify(sample.name)})`,
+    );
+    const model = await modelFor(page, { side: sample.kind, name: sample.name });
+    const state = await page.evaluate(PROD_STATE);
+    assert.equal(state.crumb, model.expectedCrumb, `Brotkrume inkonsistent: ${sample.name}`);
+    assert.deepEqual(domLabelKeys(state), modelLabelKeys(model), `Labels: ${sample.name}`);
+
+    assert.ok(model.excerpt, `Ausschnitt fehlt: ${sample.name}`);
+    assert.equal(
+      model.excerpt.total,
+      sample.kind === "expense" ? model.totals.expenses : model.totals.income,
+    );
+    assert.equal(
+      (Math.round((model.excerpt.value / model.excerpt.total) * 1000) / 10).toFixed(1) + " %",
+      model.excerpt.percent,
+      `Anteil inkonsistent: ${sample.name}`,
+    );
+
+    // Bund ein = aus (sichtbare Flüsse plus unsichtbarer Restausgleich).
+    const inflow = model.edges
+      .filter((edge) => edge.target === "bund")
+      .reduce((sum, edge) => sum + edge.value, 0);
+    const outflow = model.edges
+      .filter((edge) => edge.source === "bund")
+      .reduce((sum, edge) => sum + edge.value, 0);
+    // Kanten sind auf 0.1 Mio. gerundet; die Chart-Schicht gleicht den Rest aus.
+    assert.ok(
+      Math.abs(inflow - outflow) <= 0.1,
+      `Bund unbalanciert: ${sample.name} (${inflow} / ${outflow})`,
+    );
+
+    if (sample.kind === "expense") {
+      const children = model.nodes.filter((node) => node.kind === "expense");
+      const sum = children.reduce((total, node) => total + node.value, 0);
+      assert.ok(
+        Math.abs(sum - model.excerpt.value) <= 0.1,
+        `Kindsumme: ${sample.name} (${sum} / ${model.excerpt.value})`,
+      );
+    } else {
+      assert.ok(
+        Math.abs(model.flows.band + model.flows.bund - model.excerpt.value) <= 0.1,
+        `Flusssumme: ${sample.name}`,
+      );
+    }
+
+    const back = await page.evaluate(`(() => {
+      const rect = document.getElementById("back").getBoundingClientRect();
+      return { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 };
+    })()`);
+    await page.click(back.x, back.y);
+    await page.waitFor(`document.getElementById("back").hidden === true`);
+  }
+
+  assert.deepEqual(productionErrors(page), []);
+  await page.close();
+});
+
+test("Rider #6-C (FR-001/NFR-004) Labels neben den Knotenspalten, rechts klickbar", async () => {
+  const page = await openPage(browser, PROD, { width: 1440, height: 900 });
+  await page.waitFor(PROD_READY);
+
+  for (const [width, height] of [[1440, 900], [800, 700], [390, 800]]) {
+    await page.viewport(width, height);
+    await page.waitFor(
+      `window.echarts.getInstanceByDom(document.getElementById("chart")).getWidth() ===
+       document.getElementById("chart").clientWidth &&
+       document.querySelectorAll("#chart-labels .label").length > 5`,
+    );
+    // Platzierung läuft nach `finished` im nächsten Frame; zwei Frames abwarten.
+    await page.evaluate(
+      `new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)))`,
+    );
+    const geometry = await page.evaluate(PROD_GEOMETRY);
+    assert.ok(geometry.labels.length >= 8, `zu wenige Labels bei ${width}px`);
+    assertNoLabelNodeOverlap(geometry);
+    assert.ok(
+      geometry.scrollWidth <= geometry.innerWidth + 1,
+      `horizontaler Scroll bei ${width}px: ${geometry.scrollWidth} > ${geometry.innerWidth}`,
+    );
+    for (const hit of geometry.hits) {
+      assert.equal(hit.tag, "CANVAS", `rechte Knotenspalte nicht klickbar: ${hit.id} (${width}px)`);
+    }
+  }
+
+  // Rechte Spalte tatsächlich mit der Maus treffen (390 px).
+  await page.viewport(390, 800);
+  const point = await page.waitFor(nodePointExpression("expense:Verkehr"));
+  await page.click(point.x, point.y);
+  await page.waitFor(`document.getElementById("crumb").textContent.includes("Verkehr")`);
+  const state = await page.evaluate(PROD_STATE);
+  assert.equal(state.backHidden, false);
+  assert.match(state.crumb, /^Ausgaben › Verkehr/);
+  assert.deepEqual(productionErrors(page), []);
+  await page.close();
+});

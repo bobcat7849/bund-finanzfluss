@@ -18,7 +18,7 @@
  * Datengetriebene Namen landen ausschliesslich über `textContent` im DOM;
  * Tooltip-Markup läuft durch die Escaping-Bausteine aus js/tooltips.js.
  */
-import { clickAction } from "./chart.js";
+import { clickAction, labelGutter } from "./chart.js";
 import { amount, truncate } from "./format.js";
 import { STRINGS } from "./strings.js";
 import { bandTooltip, nodeTooltip } from "./tooltips.js";
@@ -295,11 +295,18 @@ export function createLabels(options) {
     tip.innerHTML = "";
   }
 
+  /** Nur die Gesamtansicht öffnet einen Fokus (eine Ebene tief, FR-006). */
+  function canEnter() {
+    return !(focus && focus.focus);
+  }
+
   /**
    * @param {any} node
    */
   function activate(node) {
-    const action = clickAction(node, (current && current.totals) || {});
+    const action = clickAction(node, (current && current.totals) || {}, {
+      allowEnter: canEnter(),
+    });
     if (!action || !focus) return;
     if (action.type === "leave") focus.leave();
     else focus.enter(action.side, action.name, action.extra);
@@ -309,16 +316,29 @@ export function createLabels(options) {
    * @param {any} element
    * @param {string} html
    * @param {Record<string, any> | null} node
-   * @param {{action?: boolean}} [behaviour]
+   * @param {{action?: boolean, highlight?: boolean}} [behaviour]
    */
   function wire(element, html, node, behaviour = {}) {
+    const highlight = behaviour.highlight !== false;
+    if (node && behaviour.action) {
+      // Tastatur-Äquivalent zur Maus: Label ist fokussierbar und Enter/Space
+      // löst dieselbe Fokus-Aktion aus (FR-006).
+      element.setAttribute("tabindex", "0");
+      element.setAttribute("role", "button");
+      element.addEventListener("keydown", (event) => {
+        if (event.key !== "Enter" && event.key !== " " && event.key !== "Spacebar") return;
+        event.preventDefault();
+        hideTip();
+        activate(node);
+      });
+    }
     element.addEventListener("mouseenter", () => {
       showTip(html, element);
-      if (node && typeof chart.highlight === "function") chart.highlight(node.id);
+      if (node && highlight && typeof chart.highlight === "function") chart.highlight(node.id);
     });
     element.addEventListener("mouseleave", () => {
       hideTip();
-      if (node && typeof chart.downplay === "function") chart.downplay(node.id);
+      if (node && highlight && typeof chart.downplay === "function") chart.downplay(node.id);
     });
     element.addEventListener("click", (event) => {
       if (event && typeof event.stopPropagation === "function") event.stopPropagation();
@@ -345,6 +365,8 @@ export function createLabels(options) {
     const narrow = width > 0 && width <= NARROW_WIDTH;
     const step = narrow ? NARROW_LABEL_STEP : LABEL_STEP;
     const maxY = height > 0 ? height - LABEL_MARGIN : Infinity;
+    // Pillen enden vor der Knotenspalte, die der Chart-Rand freihält (Rider #6-C).
+    const pillMax = Math.min(230, Math.max(80, labelGutter(width) - 10));
 
     const left = [];
     const right = [];
@@ -389,7 +411,9 @@ export function createLabels(options) {
         const html = groupTooltip(model, entry.group, strings);
         wire(span, html, null);
       } else {
-        const action = clickAction(entry.node, model.totals || {});
+        const action = clickAction(entry.node, model.totals || {}, {
+          allowEnter: canEnter(),
+        });
         span.dataset.kind = entry.label.kind || "income";
         span.dataset.name = entry.label.name || "";
         span.className =
@@ -399,17 +423,22 @@ export function createLabels(options) {
         main.textContent = labelText(entry.label, narrow);
         span.appendChild(main);
         const html = nodeTooltip(nodeTooltipData(model, entry.node), strings);
-        wire(span, html, entry.node, { action: Boolean(action) });
+        wire(span, html, entry.node, {
+          action: Boolean(action),
+          highlight: entry.node.kind !== "residual",
+        });
       }
       span.style.left = `${LABEL_MARGIN}px`;
       span.style.top = `${entry.y}px`;
-      span.style.maxWidth = narrow ? "46%" : "230px";
+      span.style.maxWidth = `${pillMax}px`;
       container.appendChild(span);
     }
 
     const placedRight = stackLabels(right, { step, minY: LABEL_TOP, maxY });
     for (const entry of placedRight) {
-      const action = clickAction(entry.node, model.totals || {});
+      const action = clickAction(entry.node, model.totals || {}, {
+        allowEnter: canEnter(),
+      });
       const span = doc.createElement("span");
       span.dataset.kind = entry.label.kind || "expense";
       span.dataset.name = entry.label.name || "";
@@ -418,7 +447,7 @@ export function createLabels(options) {
       span.textContent = labelText(entry.label, narrow);
       span.style.right = `${LABEL_MARGIN}px`;
       span.style.top = `${entry.y}px`;
-      span.style.maxWidth = narrow ? "46%" : "230px";
+      span.style.maxWidth = `${pillMax}px`;
       span.style.textAlign = "right";
       const html = nodeTooltip(nodeTooltipData(model, entry.node), strings);
       wire(span, html, entry.node, { action: Boolean(action) });
@@ -426,7 +455,9 @@ export function createLabels(options) {
     }
 
     for (const entry of center) {
-      const action = clickAction(entry.node, model.totals || {});
+      const action = clickAction(entry.node, model.totals || {}, {
+        allowEnter: canEnter(),
+      });
       const span = doc.createElement("span");
       span.dataset.kind = entry.label.kind || "focus";
       span.dataset.name = entry.label.name || "";

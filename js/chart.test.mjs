@@ -569,17 +569,21 @@ test("Klick-Ziel reiner Helfer (FR-006)", () => {
   assert.deepEqual(clickAction({ kind: "focus", name: "Mehrwertsteuer" }), { type: "leave" });
   assert.deepEqual(clickAction({ kind: "summary", name: "Ausgaben" }), null);
   assert.deepEqual(clickAction({ kind: "hidden", name: "x" }), null);
-  assert.deepEqual(clickAction({ kind: "residual", name: "Übrige Einnahmen", value: 40 }, totals), {
-    type: "enter",
-    side: "income",
-    name: "Übrige Einnahmen",
-    extra: { value: 40, total: 100 },
-  });
+  // Rider #6-B: «Übrige Einnahmen» ist kein Fokus-Einstieg.
+  assert.equal(clickAction({ kind: "residual", name: "Übrige Einnahmen", value: 40 }, totals), null);
   assert.deepEqual(clickAction({ kind: "expense", name: "Verkehr", value: 40 }, totals), {
     type: "enter",
     side: "expense",
     name: "Verkehr",
     extra: { value: 40, total: 90 },
+  });
+  // Im Fokus bleibt nur der Rückweg, kein Einstieg in eine zweite Ebene.
+  assert.deepEqual(
+    clickAction({ kind: "expense", name: "Verkehr", value: 40 }, totals, { allowEnter: false }),
+    null,
+  );
+  assert.deepEqual(clickAction({ kind: "bund", name: "Bund" }, totals, { allowEnter: false }), {
+    type: "leave",
   });
 });
 

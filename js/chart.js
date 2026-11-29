@@ -47,6 +47,27 @@ const NODE_COLORS = Object.freeze({
 const DEPTH_BY_SIDE = Object.freeze({ income: 0, center: 1, expense: 2 });
 const EPSILON = 0.05;
 
+/** Maximalbreite der Label-Pillen (px, deckt sich mit js/labels.js). */
+const LABEL_PILL_MAX = 230;
+/** Anteil der Chart-Breite je Label-Spalte im Mobil-Modus (deckt sich mit js/labels.js). */
+const LABEL_PILL_SHARE = 0.29;
+/** Mindest- bzw. Höchstwert des Canvas-Rands für die Label-Spalten (px). */
+const GUTTER_MIN = 96;
+const GUTTER_MAX = LABEL_PILL_MAX + 10;
+
+/**
+ * Canvas-Rand je Seite, damit Knotenspalten rechts der breitesten Label-Pille
+ * beginnen (Rider #6/C). Wächst mit der Chart-Breite bis {GUTTER_MAX}.
+ * @param {number} [width] Chart-Breite in px
+ * @returns {number}
+ */
+export function labelGutter(width) {
+  if (!Number.isFinite(width) || width <= 0) return GUTTER_MAX;
+  return Math.round(
+    Math.min(GUTTER_MAX, Math.max(GUTTER_MIN, width * LABEL_PILL_SHARE + 12)),
+  );
+}
+
 /**
  * Liegt die Chart-Bibliothek vor? Der `onerror`-Haken aus index.html setzt
  * `__echartsFailed`; dann bleibt das Fallback-Panel stehen (NFR-007).
@@ -65,6 +86,9 @@ export function chartAvailable(scope = globalThis) {
  */
 function nodeData(node) {
   const hidden = node.kind === "hidden";
+  // Rider #6-B: «Übrige Einnahmen» bleibt reine Information — kein Klickziel,
+  // kein Hover-Highlight. Der Tooltip kommt aus dem Label-Overlay.
+  const silent = hidden || node.kind === "residual";
   return {
     name: node.id,
     value: node.value,
@@ -72,7 +96,7 @@ function nodeData(node) {
     kind: node.kind,
     display: node.name,
     node,
-    silent: hidden,
+    silent,
     itemStyle: {
       color: NODE_COLORS[node.kind] || PALETTE.expense,
       borderWidth: 0,
@@ -151,14 +175,16 @@ function balanceCenter(data, links) {
 /**
  * ECharts-Option einer Ansicht (FR-001, FR-006); rein und ohne DOM.
  * @param {Record<string, any> | null} modelView View-Modell aus js/model.js
+ * @param {{width?: number}} [options] Chart-Breite für die Label-Ränder
  * @returns {Record<string, any> | null}
  */
-export function buildOptions(modelView) {
+export function buildOptions(modelView, options = {}) {
   if (!modelView || !Array.isArray(modelView.nodes) || !modelView.nodes.length) return null;
 
   const data = modelView.nodes.map(nodeData);
   const links = (modelView.edges || []).map(edgeData);
   balanceCenter(data, links);
+  const gutter = labelGutter(options.width);
 
   return {
     animation: false,
@@ -170,8 +196,8 @@ export function buildOptions(modelView) {
         nodeAlign: "justify",
         nodeWidth: 14,
         nodeGap: 12,
-        left: 24,
-        right: 24,
+        left: gutter,
+        right: gutter,
         top: 8,
         bottom: 8,
         draggable: false,
@@ -189,17 +215,21 @@ export function buildOptions(modelView) {
  * Klick-Ziel eines Knotens für die Fokus-Zustandsmaschine (FR-006):
  * Bund-/Fokus-Knoten führt zurück, Einnahmen und Ausgaben öffnen den Fokus
  * mit Ausschnitt-Angabe (FR-007). Rest, Ausschnitt und Unsichtbares: nichts.
+ * «Übrige Einnahmen» (residual) ist bewusst kein Fokus-Einstieg: der Knoten
+ * bündelt heterogene Einnahmearten ohne gemeinsame Unterebene (Rider #6-B).
  * @param {Record<string, any> | null} node View-Modell-Knoten
  * @param {{income?: number, expenses?: number}} [totals]
+ * @param {{allowEnter?: boolean}} [options] `false` blockt Einstiege im Fokus (eine Ebene tief)
  * @returns {{type: "leave"} | {type: "enter", side: "income"|"expense", name: string, extra: {value: number, total: number|undefined}} | null}
  */
-export function clickAction(node, totals = {}) {
+export function clickAction(node, totals = {}, options = {}) {
   if (!node) return null;
   if (node.kind === "bund" || node.kind === "focus") return { type: "leave" };
   let side = null;
-  if (node.kind === "income" || node.kind === "residual") side = "income";
+  if (node.kind === "income") side = "income";
   if (node.kind === "expense") side = "expense";
   if (!side) return null;
+  if (options.allowEnter === false) return null;
   return {
     type: "enter",
     side,
@@ -251,6 +281,7 @@ export function createChart(element, modelView, options = {}) {
   if (!element || !chartAvailable(scope)) return null;
 
   const instance = scope.echarts.init(element, null, { renderer: "canvas" });
+  if (!instance) return null;
   const hooks = options;
   const index = new Map();
   let model = null;
@@ -270,19 +301,24 @@ export function createChart(element, modelView, options = {}) {
   function render(next) {
     model = next;
     track(next);
-    const option = buildOptions(next);
+    const width = Number(element.clientWidth) || 0;
+    const option = buildOptions(next, { width });
     if (option) instance.setOption(option, { notMerge: true });
   }
 
   function resize() {
     instance.resize();
+    render(model);
   }
 
   /** @param {Record<string, any>} params */
   function onClick(params) {
     if (!params || params.dataType !== "node") return;
     const node = params.data.node || null;
-    const action = clickAction(node, (model && model.totals) || {});
+    const focused = Boolean(hooks.focus && hooks.focus.focus);
+    const action = clickAction(node, (model && model.totals) || {}, {
+      allowEnter: !focused,
+    });
     if (action && hooks.focus) {
       if (action.type === "leave") hooks.focus.leave();
       else hooks.focus.enter(action.side, action.name, action.extra);

@@ -4,10 +4,14 @@
  * `describeChrome`, `describeFocus` und `createFocusState` sind rein und laufen
  * ohne DOM unter `node --test`. `fillChrome`/`fillFocus` schreiben nur
  * `textContent` und `hidden`, damit ein minimaler Dokument-Stub genügt.
- * Die Chart-Schicht (#1.4) und die Label-/Fokus-Verdrahtung (#1.6) bauen auf
- * `boot()` auf.
+ * `boot()` baut Chart (#1.4) und Label-Overlay (#1.5) und verdrahtet den
+ * Fokus-Modus (#1.6): Klick auf Knoten/Label, Bund-Klick, «← zurück», Brotkrume
+ * und Ausblenden von Legende/Fussnoten.
  */
+import { chartAvailable, createChart } from "./chart.js";
 import { mio, signedMio } from "./format.js";
+import { createLabels } from "./labels.js";
+import { buildModel } from "./model.js";
 import { STRINGS } from "./strings.js";
 
 /**
@@ -80,6 +84,8 @@ export function createFocusState(onChange) {
      * @param {Record<string, any>} [extra] Betrag/Total für die Ausschnitt-Angabe (FR-007)
      */
     enter(side, name, extra) {
+      // Eine Ebene tief (FR-006): ein laufender Fokus wird nicht ersetzt.
+      if (focus) return focus;
       focus = Object.assign({ side, name }, extra || {});
       emit();
       return focus;
@@ -136,16 +142,8 @@ export function fillChrome(elements, chrome) {
 }
 
 /**
- * Ist die Chart-Bibliothek nutzbar? (NFR-007)
- * @param {Record<string, any>} [scope]
- * @returns {boolean}
- */
-export function hasEcharts(scope = globalThis) {
-  return Boolean(scope && scope.echarts && typeof scope.echarts.init === "function");
-}
-
-/**
- * Boot: Chrome füllen, Fallback-Panel schalten, Fokus-Verdrahtung aufsetzen.
+ * Boot: Chrome füllen, Fallback-Panel schalten, Chart und Label-Overlay bauen
+ * und die Fokus-Verdrahtung aufsetzen (FR-006, FR-007, NFR-007).
  * @param {Document | null} [doc]
  * @param {Record<string, any> | null} [budget]
  * @param {typeof STRINGS} [strings]
@@ -167,21 +165,66 @@ export function boot(
     back: byId("back"),
     hint: byId("hint"),
     legendText: byId("legend-text"),
+    legend: byId("legend"),
+    notes: byId("notes"),
+    chart: byId("chart"),
+    labels: byId("chart-labels"),
+    wrap: byId("chart-wrap"),
+    tip: byId("chart-tip"),
     sourceLine: byId("foot-source"),
     fallback: byId("chart-fallback"),
   };
 
   fillChrome(elements, describeChrome(budget, strings));
 
-  const chartAvailable = hasEcharts(doc.defaultView || globalThis);
-  toggle(elements.fallback, chartAvailable);
+  // Rider #5-A: der Boot-Pfad nutzt ausschliesslich `chartAvailable` aus
+  // js/chart.js — inklusive `__echartsFailed` aus index.html.
+  const scope = doc.defaultView || globalThis;
+  const available = chartAvailable(scope);
+  toggle(elements.fallback, available);
 
-  const focus = createFocusState((state) => fillFocus(elements, describeFocus(state, strings)));
+  // #8 besitzt Fussnoten-Inhalt und -Sichtbarkeit: der Fokus merkt sich die
+  // Sichtbarkeit beim Eintritt und stellt sie beim Rückweg wieder her.
+  let notesHiddenBeforeFocus = true;
+  let chart = null;
+  let labels = null;
+  let model = buildModel(budget);
+
+  const focus = createFocusState((state) => {
+    fillFocus(elements, describeFocus(state, strings));
+    toggle(elements.legend, Boolean(state));
+    if (state) {
+      notesHiddenBeforeFocus = Boolean(elements.notes && elements.notes.hidden);
+      toggle(elements.notes, true);
+    } else if (elements.notes) {
+      elements.notes.hidden = notesHiddenBeforeFocus;
+    }
+    model = buildModel(budget, state);
+    if (labels) labels.update(model);
+    if (chart) chart.render(model);
+  });
+
   if (elements.back && typeof elements.back.addEventListener === "function") {
     elements.back.addEventListener("click", () => focus.leave());
   }
 
-  return { budget, focus, chartAvailable };
+  if (available && elements.chart) {
+    chart = createChart(elements.chart, model, { scope, focus });
+    if (chart) {
+      labels = createLabels({
+        wrap: elements.wrap,
+        container: elements.labels,
+        tip: elements.tip,
+        chart,
+        focus,
+        model,
+        strings,
+        doc,
+      });
+    }
+  }
+
+  return { budget, focus, chartAvailable: available, chart, labels };
 }
 
 if (typeof document !== "undefined") {

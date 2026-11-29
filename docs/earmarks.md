@@ -8,7 +8,9 @@ Quellen: [SPEZ](https://www.efv.admin.ch/dam/de/sd-web/yr-cd3WxLQn1/SPEZ%20F_DE.
 Zwei Zielarten: **budget** = Bandziel ist ein Konto der Bundesrechnung («Gruppe › Kind»
 im Ausgabenbaum, Bandsumme je Kind ≤ Kindwert); **sonderrechnung** = Bandziel ist
 eine Sonderrechnung ausserhalb der Bundesrechnung und damit nicht Teil der
-Ausgaben von 87'569.9.
+Ausgaben von 87'569.9. Der Build prüft zusätzlich je Einnahme-Anker, dass die
+Summe seiner Bänder den Ankerwert nicht übersteigt; beide Pforten nutzen die
+FR-011-Toleranz max(1 Mio. CHF, 0,1 %).
 
 | # | Einnahme → Ziel | 2025 | Zielart | Zielknoten | Rechtsgrund | Quelle |
 |---|---|---|---|---|---|---|

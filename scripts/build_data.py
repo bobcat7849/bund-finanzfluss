@@ -726,6 +726,7 @@ def attach_earmarks(budget, rows):
 
     rules = []
     band_by_child = {}
+    band_by_anchor = {}
     sonder_totals = {}
     for number, rule in enumerate(EARMARKS, start=1):
         check_rule_schema(number, rule)
@@ -740,6 +741,9 @@ def attach_earmarks(budget, rows):
                 f"sichtbarer Knoten im Topic «{TOPIC_INCOME}»"
             )
         target = (rule["expenseGroup"], rule["expenseChild"])
+        band_by_anchor[rule["anchor"]] = round(
+            band_by_anchor.get(rule["anchor"], 0.0) + rule["amount"], 1
+        )
         if rule["zielArt"] == "budget":
             if target not in targets:
                 raise BuildError(
@@ -761,6 +765,19 @@ def attach_earmarks(budget, rows):
             raise BuildError(
                 f"Zweckbindungen: {group} › {child}: Bandsumme {band_sum} übersteigt "
                 f"Kindwert {child_value} Mio. CHF"
+            )
+
+    anchor_values = {}
+    for group in budget["income"]["children"]:
+        anchor_values[group["name"]] = group["value"]
+        for child in group.get("children", []):
+            anchor_values[child["name"]] = child["value"]
+    for anchor, band_sum in band_by_anchor.items():
+        anchor_value = anchor_values.get(anchor, 0.0)
+        if band_sum > anchor_value + tolerance(anchor_value):
+            raise BuildError(
+                f"Zweckbindungen: Anker «{anchor}»: Bandsumme {band_sum} übersteigt "
+                f"Ankerwert {anchor_value} Mio. CHF"
             )
 
     budget["earmarks"] = rules

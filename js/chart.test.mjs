@@ -505,6 +505,63 @@ test("TC-5.7 (Highlight-Weiterleitung) Canvas-Hover und dispatchAction", () => {
   assert.equal(dispatched.length, 2);
 });
 
+test("Rider #5-S1 (FR-007) Restausgleich direkt: unsichtbarer Knoten hält die Mitte", () => {
+  // Handgebautes, unbalanciertes View-Modell (an buildModel vorbei): der
+  // insert-Zweig von balanceCenter muss beide Richtungen abdecken.
+  const cases = [
+    {
+      edge: { source: "income:x", target: "bund", value: 90 },
+      extraOut: 0,
+      depth: 2,
+      source: "bund",
+      target: "hidden:rest:bund",
+      value: 90,
+    },
+    {
+      edge: { source: "income:x", target: "bund", value: 90 },
+      extraOut: 110,
+      depth: 0,
+      source: "hidden:rest:bund",
+      target: "bund",
+      value: 20,
+    },
+  ];
+
+  for (const item of cases) {
+    const model = {
+      nodes: [
+        { id: "income:x", name: "X", value: 100, kind: "income", side: "income" },
+        { id: "bund", name: "Bund", value: 100, kind: "bund", side: "center" },
+      ],
+      edges: [{ ...item.edge, kind: "pool" }],
+      totals: { income: 100, expenses: 100 },
+    };
+    if (item.extraOut > 0) {
+      model.edges.push({ source: "bund", target: "expense:y", value: item.extraOut, kind: "pool" });
+      model.nodes.push({ id: "expense:y", name: "Y", value: 110, kind: "expense", side: "expense" });
+    }
+
+    const option = buildOptions(model);
+    const rest = series(option).data.find((node) => node.kind === "hidden");
+    assert.ok(rest, "Restknoten fehlt");
+    assert.equal(rest.itemStyle.opacity, 0);
+    assert.equal(rest.silent, true);
+    assert.equal(rest.depth, item.depth);
+    assert.equal(rest.value, item.value);
+
+    const link = series(option).links.find((candidate) => candidate.kind === "hidden");
+    assert.ok(link, "Restausgleich-Kante fehlt");
+    assert.deepEqual(
+      { source: link.source, target: link.target, value: link.value },
+      { source: item.source, target: item.target, value: item.value },
+    );
+    assert.equal(link.lineStyle.opacity, 0);
+
+    const { inflow, outflow } = flowSums(series(option).links);
+    assert.equal(inflow.get("bund"), outflow.get("bund"));
+  }
+});
+
 test("Klick-Ziel reiner Helfer (FR-006)", () => {
   const totals = { income: 100, expenses: 90 };
   assert.equal(clickAction(null), null);

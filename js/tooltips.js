@@ -56,7 +56,7 @@ function uniqueRefs(rules, labelKey, urlKey) {
     const url = rule[urlKey];
     lines.push(
       url
-        ? `<span class="tip__ref" title="${esc(url)}">${esc(label)}</span>`
+        ? `<a class="tip__ref" href="${esc(url)}" target="_blank" rel="noopener" title="${esc(url)}" style="color:inherit;text-decoration:none">${esc(label)}</a>`
         : esc(label),
     );
   }
@@ -116,6 +116,7 @@ export function nodeTooltip(node, strings = STRINGS) {
   }
 
   if (node.residual) lines.push(muted(strings.tooltip.residual));
+  if (node.note) lines.push(muted(node.note));
   if (node.hasChildren) lines.push(muted(strings.tooltip.focus));
 
   return lines.join("<br>");

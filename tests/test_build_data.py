@@ -104,18 +104,35 @@ def round_mio(value):
     return round(value, 1)
 
 
-def income_item_value(item):
+# Die Einnahmen-Fixture wird beim Schreiben ×100 skaliert, damit die harte
+# Anker-Pforte (Bandsumme je Einnahme-Anker ≤ Ankerwert, FR-011-Toleranz)
+# realistische Grössenverhältnisse sieht. Die Tabaksteuer bleibt unskaliert,
+# damit TC-3.10 die CHF→Mio-Rundung an 1'932.0415 prüfen kann.
+INCOME_SCALE = 100
+UNSCALED_INCOME = {"Tabaksteuer"}
+
+
+def income_scaled(name, value):
+    return value * (1 if name in UNSCALED_INCOME else INCOME_SCALE)
+
+
+def income_item_value(name, item):
     if isinstance(item, dict):
-        return round_mio(sum(item.values()))
-    return round_mio(item)
+        return round_mio(sum(income_scaled(leaf, value) for leaf, value in item.items()))
+    return round_mio(income_scaled(name, item))
 
 
 def income_group_value(group):
-    return round_mio(sum(income_item_value(item) for item in INCOME[group].values()))
+    return round_mio(
+        sum(income_item_value(item, value) for item, value in INCOME[group].items())
+    )
 
 
 INCOME_CHILD_SUM = round_mio(
-    sum(income_item_value(item) for item in INCOME["Fiskaleinnahmen"].values())
+    sum(
+        income_item_value(item, value)
+        for item, value in INCOME["Fiskaleinnahmen"].items()
+    )
 )
 
 
@@ -153,11 +170,22 @@ def write_csv(
                         add(
                             TOPIC_INCOME,
                             [TOPIC_INCOME, "Laufende Einnahmen", group, item, leaf],
-                            value,
+                            income_scaled(leaf, value),
                         )
-                    item_rows.append((item, round(sum(leaves.values()), 4)))
+                    item_rows.append(
+                        (
+                            item,
+                            round(
+                                sum(
+                                    income_scaled(leaf, value)
+                                    for leaf, value in leaves.items()
+                                ),
+                                4,
+                            ),
+                        )
+                    )
                 else:
-                    item_rows.append((item, leaves))
+                    item_rows.append((item, income_scaled(item, leaves)))
             group_value = income_group_values.get(
                 group, round(sum(v for _, v in item_rows), 4)
             )
@@ -273,7 +301,7 @@ class TestSumChecks(BuildTestCase):
     def test_tc_3_1_children_sum_abort(self):
         self.assert_build_aborts(
             ["Fiskaleinnahmen", "Kinder", "≠ Gruppe"],
-            income_group_values={"Fiskaleinnahmen": INCOME_CHILD_SUM - 60.0},
+            income_group_values={"Fiskaleinnahmen": INCOME_CHILD_SUM - 1000.0},
         )
 
     def test_tc_3_1_children_sum_within_tolerance(self):
@@ -285,8 +313,8 @@ class TestSumChecks(BuildTestCase):
     def test_tc_3_2_groups_vs_total_abort(self):
         groups = round_mio(sum(income_group_value(group) for group in INCOME))
         self.assert_build_aborts(
-            [f"{groups:.1f}", f"{groups - 10.0:.1f}", "≠ Total"],
-            income_total_delta=-10.0,
+            [f"{groups:.1f}", f"{groups - 1000.0:.1f}", "≠ Total"],
+            income_total_delta=-1000.0,
         )
 
     def test_tc_3_2_groups_vs_total_within_tolerance(self):
@@ -336,6 +364,17 @@ class TestExistenceChecks(BuildTestCase):
         self.assert_build_aborts(
             ["Soziale Wohlfahrt › Altersversicherung", "Bandsumme", "Kindwert"],
             expenses=expenses,
+        )
+
+    def test_tc_3_5_band_sum_exceeds_anchor_aborts(self):
+        """FR-012: Bandsumme je Einnahme-Anker ≤ Ankerwert (kein negativer toBund)."""
+        income = copy.deepcopy(INCOME)
+        income["Fiskaleinnahmen"]["Mehrwertsteuer"] = {
+            "MWST, Allgemeine Bundesmittel": 1.0,
+            "Krankenversicherung 5%": 1.0,
+        }
+        self.assert_build_aborts(
+            ["Anker «Mehrwertsteuer»", "Bandsumme", "Ankerwert"], income=income
         )
 
 

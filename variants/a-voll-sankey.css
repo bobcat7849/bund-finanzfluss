@@ -1,0 +1,300 @@
+/* PROTOTYPE: throwaway UI exploration for bund-finanzfluss
+   Variante A — "Voll-Sankey": kühl, diagrammzentriert, bildschirmfüllend. */
+
+.va-root {
+  --ink: #0f242b;
+  --muted: #6a7d86;
+  --rule: #d5dee1;
+  --paper: #f2f5f5;
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  background: var(--paper);
+  color: var(--ink);
+  padding: 18px 22px 56px;
+}
+
+.va-head {
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--rule);
+}
+
+.va-kickerline {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.va-eyebrow {
+  font-size: 11px;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.va-head h1 {
+  margin-top: 2px;
+  font-size: clamp(22px, 3vw, 34px);
+  font-weight: 650;
+  letter-spacing: -0.02em;
+  line-height: 1.1;
+}
+
+.va-figures {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 26px;
+  margin: 10px 0 0;
+}
+
+.va-figures div {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+}
+
+.va-figures dt {
+  font-size: 11px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.va-figures dd {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.va-figures__saldo {
+  color: #1d7f8c;
+}
+
+.va-bar {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 8px 2px;
+  font-size: 12px;
+  color: var(--muted);
+  flex-wrap: wrap;
+}
+
+.va-crumb {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 8px;
+  color: var(--ink);
+  font-weight: 500;
+}
+
+.va-crumb__root {
+  color: var(--muted);
+  font-weight: 400;
+}
+
+.va-crumb__sep {
+  color: var(--muted);
+  opacity: 0.6;
+}
+
+.va-crumb strong {
+  font-weight: 650;
+}
+
+.va-scope {
+  color: var(--muted);
+  font-weight: 400;
+  font-size: 11px;
+}
+
+.va-back {
+  appearance: none;
+  border: 1px solid var(--ink);
+  background: var(--ink);
+  color: #fff;
+  padding: 4px 10px;
+  border-radius: 3px;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.va-back:hover {
+  background: #1d7f8c;
+  border-color: #1d7f8c;
+}
+
+.va-hint {
+  margin-left: auto;
+}
+
+.va-legend {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 2px 2px 10px;
+  font-size: 12px;
+  line-height: 1.45;
+  color: var(--muted);
+}
+
+.va-legend__band {
+  flex: 0 0 auto;
+  width: 30px;
+  height: 10px;
+  border-radius: 2px;
+  background: linear-gradient(90deg, #e8c67a, #c98a12);
+  box-shadow: inset 0 0 0 1px rgba(124, 81, 4, 0.25);
+}
+
+.va-legend b {
+  color: var(--ink);
+  font-weight: 600;
+}
+
+.va-legend[hidden] {
+  display: none;
+}
+
+.va-chart-wrap {
+  position: relative;
+  flex: 1 1 auto;
+  min-height: 420px;
+  display: flex;
+}
+
+.va-chart {
+  flex: 1 1 auto;
+  min-height: 420px;
+  width: 100%;
+  background: #ffffff;
+  border: 1px solid var(--rule);
+  border-radius: 4px;
+}
+
+.va-chart canvas {
+  border-radius: 4px;
+}
+
+.va-band-labels {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  overflow: hidden;
+}
+
+.va-label {
+  position: absolute;
+  transform: translateY(-50%);
+  overflow: hidden;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: #132a33;
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif;
+  font-size: 10px;
+  font-weight: 600;
+  line-height: 1.4;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  box-shadow: none;
+  pointer-events: auto;
+  cursor: default;
+}
+
+.va-label--band {
+  color: #7c5104;
+}
+
+.va-label--action {
+  cursor: pointer;
+}
+
+.va-label__main,
+.va-label__sub {
+  display: block;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.va-label-tip {
+  position: absolute;
+  z-index: 30;
+  max-width: 320px;
+  padding: 9px 12px;
+  border-radius: 4px;
+  background: #0d1f26;
+  color: #ffffff;
+  font-size: 12px;
+  line-height: 1.45;
+  box-shadow: 0 8px 26px rgba(10, 30, 40, 0.3);
+  pointer-events: none;
+}
+
+.va-label-tip b {
+  font-weight: 600;
+  color: #ffffff;
+}
+
+.chart-missing {
+  border: 0;
+}
+
+.va-foot {
+  margin-top: 10px;
+  font-size: 11px;
+  color: var(--muted);
+}
+
+@media (max-width: 720px) {
+  .va-root {
+    padding: 12px 12px 76px;
+  }
+
+  .va-kickerline {
+    gap: 10px;
+  }
+
+  .va-eyebrow {
+    font-size: 10px;
+    letter-spacing: 0.1em;
+  }
+
+  .va-figures {
+    gap: 14px;
+  }
+
+  .va-figures div {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 1px;
+  }
+
+  .va-hint {
+    display: none;
+  }
+
+  .va-chart {
+    min-height: 380px;
+  }
+
+  .va-chart-wrap {
+    min-height: 380px;
+  }
+
+  .va-label {
+    font-size: 9px;
+  }
+
+  .va-crumb {
+    gap: 5px;
+  }
+
+  .va-scope {
+    font-size: 10px;
+  }
+}

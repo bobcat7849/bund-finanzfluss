@@ -1,19 +1,20 @@
 /**
- * HTML-Label-Overlay über der Canvas (#6 / [#1.5]) — FR-003, FR-004, NFR-005,
+ * HTML-Bezeichnungs-Overlay über der Canvas (#6 / [#1.5]) — FR-003, FR-004, NFR-005,
  * C-005 (ADR-0001).
  *
  * ECharts liefert nur Knoten und Flüsse; diese Schicht liest die berechnete
  * Layout-Geometrie (`finished`, `getGraph`, `Graph.edgeData`/`getRawDataItem`,
  * `GraphEdge.dataIndex`, `getItemLayout`, `layoutInfo`) und
- * setzt alle Labels als HTML über die Canvas:
- * - linke Spalte (x = 6 px): Einnahmen- und Band-Labels, je Band-Fluss eine
- *   eigene Pille am eigenen Band verankert, ohne Pfeile;
- * - rechte Spalte: Ausgaben-Labels, linksbündig an der rechten Knotenkante;
- * - Mitte: Fokus-Label im Einnahmen-Fokus.
+ * setzt alle Bezeichnungen als HTML über die Canvas:
+ * - linke Spalte (x = 6 px): Einnahmen- und Band-Bezeichnungen, je Band eine
+ *   eigene Bezeichnung am eigenen Band verankert, ohne Pfeile;
+ * - rechte Spalte: Ausgaben- und Sonderrechnungs-Bezeichnungen, linksbündig
+ *   an der rechten Knotenkante;
+ * - Mitte: Fokus-Bezeichnung im Einnahmen-Fokus.
  * Jede Spalte stapelt anti-kollidierend (`stackLabels`). Tooltips kommen aus
  * js/tooltips.js, Hover hebt den Canvas-Knoten über den Chart-Vertrag hervor,
  * Klick nutzt dieselbe Fokus-Aktion wie die Canvas (`clickAction`).
- * Nur die Pillen fangen Pointer-Events; der Rest der Fläche bleibt für die
+ * Nur die Bezeichnungen fangen Pointer-Events; der Rest der Fläche bleibt für die
  * Canvas durchlässig (CSS: `.labels { pointer-events: none }`).
  *
  * Datengetriebene Namen landen ausschliesslich über `textContent` im DOM;
@@ -24,23 +25,23 @@ import { amount, truncate } from "./format.js";
 import { STRINGS } from "./strings.js";
 import { bandTooltip, nodeTooltip } from "./tooltips.js";
 
-/** Minimaler vertikaler Abstand zweier Labels derselben Spalte (px). */
+/** Minimaler vertikaler Abstand zweier Bezeichnungen derselben Spalte (px). */
 export const LABEL_STEP = 14;
 /** Engerer Schritt im Mobil-Modus (kleinere Schrift, NFR-004). */
 export const NARROW_LABEL_STEP = 14;
-/** Oberer Rand der Label-Fläche (px). */
+/** Oberer Rand der Bezeichnungs-Fläche (px). */
 export const LABEL_TOP = 6;
-/** Abstand der Pillen zum linken bzw. rechten Rand (px). */
+/** Abstand der Bezeichnungen zum linken bzw. rechten Rand (px). */
 export const LABEL_MARGIN = 6;
-/** Ab dieser Wrapper-Breite liegt der Mobil-Modus (Tooltip unter dem Label). */
+/** Ab dieser Wrapper-Breite liegt der Mobil-Modus (Tooltip unter der Bezeichnung). */
 export const NARROW_WIDTH = 720;
 
 /**
- * Stapelt Labels einer Spalte kollisionsfrei: sortiert nach gewünschter
+ * Stapelt Bezeichnungen einer Spalte kollisionsfrei: sortiert nach gewünschter
  * y-Position, hält den Mindestabstand ein — Schritt `step`, bei Überlauf der
  * Spalte gleichmässig verengt — und verteilt den nötigen Ausgleich nach
- * kleinsten Quadraten (isotone Ausgleichsrechnung), sodass jede Pille möglichst
- * nah an ihrem Anker (Band bzw. Knoten) und in `[minY, maxY]` bleibt.
+ * kleinsten Quadraten (isotone Ausgleichsrechnung), sodass jede Bezeichnung möglichst
+ * nah an ihrem Bezugspunkt (Band bzw. Einnahme/Ausgabe) und in `[minY, maxY]` bleibt.
  * @param {Array<{y: number} & Record<string, any>>} entries
  * @param {{step?: number, minY?: number, maxY?: number}} [options]
  * @returns {Array<{y: number} & Record<string, any>>}
@@ -56,7 +57,7 @@ export function stackLabels(entries, options = {}) {
   if (!count) return sorted;
 
   // Engt den Schritt ein, wenn die Spalte die Wunschschritte nicht hergibt;
-  // so bleibt jede Pille in der Fläche, statt am Rand herauszulaufen.
+  // so bleibt jede Bezeichnung in der Fläche, statt am Rand herauszulaufen.
   const span = Number.isFinite(maxY) ? maxY - minY : Infinity;
   const fit = count > 1 && Number.isFinite(span) ? span / (count - 1) : Infinity;
   const gap = Math.min(step, fit);
@@ -110,8 +111,8 @@ export function stackLabels(entries, options = {}) {
 }
 
 /**
- * Anzeigetext einer Pille: Name plus kompakter Betrag. Band-Labels tragen den
- * Zweck in `name`; der Zielname dient nur dem Tooltip (FR-003/FR-012c).
+ * Anzeigetext einer Bezeichnung: Name plus kompakter Betrag. Band-Bezeichnungen
+ * tragen den Zweck in `name`; der Zielname dient nur dem Tooltip (FR-003/FR-012c).
  * @param {{name?: string, target?: string, amount?: string}} label
  * @param {boolean} [narrow]
  * @returns {string}
@@ -125,7 +126,7 @@ export function labelText(label, narrow = false) {
 }
 
 /**
- * Ankerposition je Band-Fluss (FR-003): ECharts legt für jede Kante ein
+ * Bezugsposition je Band (FR-003): ECharts legt für jede Kante ein
  * eigenes Layout (`sy`/`dy`) an. Die Kante wird über ihre Band-Referenz bzw.
  * den Link-Index unterschieden, nicht über (source,target) — zwei Bänder
  * dürfen dieselbe Quelle und dasselbe Ziel haben.
@@ -186,8 +187,8 @@ function bandGraphEdge(layout, graphEdges, edge, index) {
 }
 
 /**
- * Linke Kante und Ausrichtung einer rechten Ausgaben-Pille (FR-003): gespiegelt
- * zur linken Spalte beginnt der Text an der rechten Knotenkante; breite Pillen
+ * Linke Kante und Ausrichtung einer rechten Ausgaben-Bezeichnung (FR-003): gespiegelt
+ * zur linken Spalte beginnt der Text an der rechten Knotenkante; breite Bezeichnungen
  * bleiben im Wrapper-Rand.
  * @param {{nodeX: number, nodeWidth: number, wrapWidth: number, pillWidth: number, margin?: number}} input
  * @returns {{left: number, textAlign: "left"}}
@@ -206,9 +207,10 @@ export function rightLabelStyle(input) {
 }
 
 /**
- * Tooltip-Daten eines Knoten-Labels (FR-004): Name, Betrag, Anteil am
+ * Tooltip-Daten einer Bezeichnung (FR-004): Name, Betrag, Anteil am
  * Seiten-Total; gebundene Einnahmen tragen ihre Regeln für Quelle und
- * Rechtsgrund. Sonderrechnungs-Senken tragen ihren `note`-Hinweis.
+ * Rechtsgrund. Sonderrechnungen tragen ihren `note`-Hinweis und die Regeln
+ * ihrer Bänder, aber keinen Anteil.
  * @param {Record<string, any>} model
  * @param {Record<string, any> | null} node
  * @returns {Record<string, any> | null}
@@ -233,6 +235,12 @@ export function nodeTooltipData(model, node) {
     payload.total = totals.income;
   } else if (node.kind === "expense" || node.kind === "summary") {
     payload.total = totals.expenses;
+  } else if (node.kind === "sonderrechnung") {
+    // FR-004: Sonderrechnungen nennen die Regeln ihrer Bänder, aber keinen
+    // Anteil am Seiten-Total (sie liegen ausserhalb des Ausgaben-Totals).
+    payload.bandRules = (model.bands || []).filter(
+      (band) => band.zielArt === "sonderrechnung" && band.target === node.name,
+    );
   } else {
     payload.total = totals.income;
   }
@@ -252,11 +260,11 @@ export function nodeTooltipData(model, node) {
 }
 
 /**
- * Tooltip eines Band-Labels (eine Pille je Band-Fluss, FR-003); das
- * Sonderrechnungs-Ziel ergänzt den Hinweis seines Senken-Knotens
- * («Sonderrechnung, ausserhalb …»).
+ * Tooltip einer Band-Bezeichnung (eine Bezeichnung je Band, FR-003); die
+ * Sonderrechnung ergänzt den Hinweis ihres rechten Gegenstücks
+ * («Sonderrechnung, nicht im Ausgaben-Total enthalten»).
  * @param {Record<string, any>} model
- * @param {Record<string, any>} label Band-Label aus js/model.js
+ * @param {Record<string, any>} label Band-Bezeichnung aus js/model.js
  * @param {typeof STRINGS} [strings]
  * @returns {string}
  */
@@ -280,10 +288,47 @@ export function bandLabelTooltip(model, label, strings = STRINGS) {
 }
 
 /**
+ * Tooltip einer kombinierten Einnahmen-/Band-Bezeichnung (FR-003/FR-004):
+ * Einnahmen-Tooltip plus vollständige Band-Regeln (Bindungsart, Regeltext,
+ * Quelle, Rechtsgrund) aus dem Band der Bezeichnung.
+ * @param {Record<string, any>} model
+ * @param {Record<string, any>} label
+ * @param {typeof STRINGS} [strings]
+ * @returns {string}
+ */
+export function mergedLabelTooltip(model, label, strings = STRINGS) {
+  if (!model || !label) return "";
+  const node = (model.nodes || []).find((item) => item.id === label.id);
+  if (!node) return "";
+  const data = nodeTooltipData(model, node);
+  if (data && label.band) {
+    data.earmarkRules = [];
+    data.bandRules = [label.band];
+  }
+  return nodeTooltip(data, strings);
+}
+
+/**
+ * CSS-Klasse einer Bezeichnung (FR-003): zusammengefasste Einnahme ist
+ * bernsteinfarben, Sonderrechnung gedämpft und rechtsbündig verankert.
+ * @param {Record<string, any> | null} label
+ * @returns {string}
+ */
+export function labelClassName(label) {
+  if (!label) return "label";
+  if (label.merged) return "label label--band";
+  if (label.kind === "sonderrechnung") return "label label--right label--sonder";
+  if (label.side === "right") return "label label--right";
+  if (label.side === "center") return "label label--center";
+  if (label.kind === "band") return "label label--band";
+  return "label label--income";
+}
+
+/**
  * Positionsdaten aus der ECharts-Instanz lesen. Gibt `null`, solange kein
  * fertiges Layout vorliegt (ADR-0001: Platzierung erst nach `finished`).
  * `edgeData` (ECharts 5.5.1) liefert die Roh-Linkdaten je Graphkante, damit
- * Band-Labels ihre eigene Kante wiederfinden.
+ * Band-Bezeichnungen ihre eigene Kante wiederfinden.
  * @param {Record<string, any>} instance ECharts-Instanz aus createChart
  * @returns {{info: {x: number, y: number}, nodes: Map<string, Record<string, any>>, edges: Array<Record<string, any>> | null, edgeData: Record<string, any> | null} | null}
  */
@@ -354,7 +399,7 @@ export function createLabels(options) {
   // löst die Fokus-Aktion aus. Desktop bleibt bei Hover/Klick.
   const noHover = touchMode(view);
   let tapNode = null;
-  /** Identität eines per Touch geöffneten Labels (übersteht den Overlay-Neubau). */
+  /** Identität einer per Touch geöffneten Bezeichnung (übersteht den Overlay-Neubau). */
   const tapKey = (element) =>
     element ? `${element.dataset.kind || ""}:${element.dataset.name || ""}` : "";
   let tappedKey = null;
@@ -367,7 +412,7 @@ export function createLabels(options) {
     positionTip(tip, element, wrap);
   }
 
-  /** Tooltip an einem Punkt im Wrapper (Canvas-Knoten ohne HTML-Label). */
+  /** Tooltip an einem Punkt im Wrapper (Canvas-Knoten ohne HTML-Bezeichnung). */
   function showTipAt(html, point) {
     if (!tip) return;
     tip.innerHTML = html;
@@ -435,7 +480,7 @@ export function createLabels(options) {
   function wire(element, html, node, behaviour = {}) {
     const highlight = behaviour.highlight !== false;
     if (node && behaviour.action) {
-      // Tastatur-Äquivalent zur Maus: Label ist fokussierbar und Enter/Space
+      // Tastatur-Äquivalent zur Maus: Bezeichnung ist fokussierbar und Enter/Space
       // löst dieselbe Fokus-Aktion aus (FR-006).
       element.setAttribute("tabindex", "0");
       element.setAttribute("role", "button");
@@ -496,7 +541,7 @@ export function createLabels(options) {
     const narrow = width > 0 && width <= NARROW_WIDTH;
     const step = narrow ? NARROW_LABEL_STEP : LABEL_STEP;
     const maxY = height > 0 ? height - LABEL_MARGIN : Infinity;
-    // Pillen enden vor der Knotenspalte, die der Chart-Rand freihält (Rider #6-C).
+    // Bezeichnungen enden vor der Knotenspalte, die der Chart-Rand freihält (Rider #6-C).
     const pillMax = Math.min(230, Math.max(80, labelGutter(width) - 10));
 
     const left = [];
@@ -515,14 +560,14 @@ export function createLabels(options) {
       else left.push(entry);
     }
 
-    // FR-003: eine Pille je Band-Fluss, am eigenen Band verankert.
+    // FR-003: eine Bezeichnung je Band, am eigenen Band verankert.
     for (const band of bandAnchors(model, layout)) left.push(band);
 
     const placedLeft = stackLabels(left, { step, minY: LABEL_TOP, maxY });
     for (const entry of placedLeft) {
       const span = doc.createElement("span");
       if (entry.edge) {
-        span.className = "label label--band";
+        span.className = labelClassName(entry.label);
         span.dataset.kind = "band";
         span.dataset.name = entry.label.name || entry.label.target || "";
         span.textContent = labelText(entry.label, narrow);
@@ -535,12 +580,15 @@ export function createLabels(options) {
         span.dataset.kind = entry.label.kind || "income";
         span.dataset.name = entry.label.name || "";
         span.className =
-          "label label--income" + (action && action.type === "enter" ? " label--action" : "");
+          labelClassName(entry.label) +
+          (action && action.type === "enter" ? " label--action" : "");
         const main = doc.createElement("span");
         main.className = "label__main";
         main.textContent = labelText(entry.label, narrow);
         span.appendChild(main);
-        const html = nodeTooltip(nodeTooltipData(model, entry.node), strings);
+        const html = entry.label.merged
+          ? mergedLabelTooltip(model, entry.label, strings)
+          : nodeTooltip(nodeTooltipData(model, entry.node), strings);
         wire(span, html, entry.node, {
           action: Boolean(action),
           highlight: entry.node.kind !== "residual",
@@ -563,7 +611,8 @@ export function createLabels(options) {
       span.dataset.kind = entry.label.kind || "expense";
       span.dataset.name = entry.label.name || "";
       span.className =
-        "label label--right" + (action && action.type === "enter" ? " label--action" : "");
+        labelClassName(entry.label) +
+        (action && action.type === "enter" ? " label--action" : "");
       span.textContent = labelText(entry.label, narrow);
       span.style.top = `${entry.y}px`;
       span.style.maxWidth = `${pillMax}px`;
@@ -590,7 +639,7 @@ export function createLabels(options) {
       span.dataset.kind = entry.label.kind || "focus";
       span.dataset.name = entry.label.name || "";
       span.className =
-        "label label--center" + (action ? " label--action" : "");
+        labelClassName(entry.label) + (action ? " label--action" : "");
       span.textContent = labelText(entry.label, narrow);
       span.style.left = `${entry.position.x + entry.position.layout.dx / 2}px`;
       span.style.top = `${entry.position.layout.y + layout.info.y - LABEL_MARGIN}px`;
@@ -662,8 +711,8 @@ export function createLabels(options) {
 }
 
 /**
- * Tooltip im Wrapper halten (NFR-005/FR-004): rechts neben dem Label, am Rand
- * nach links geklappt; im Mobil-Modus unter dem Label und auf die Wrapper-Breite
+ * Tooltip im Wrapper halten (NFR-005/FR-004): rechts neben der Bezeichnung, am Rand
+ * nach links geklappt; im Mobil-Modus unter der Bezeichnung und auf die Wrapper-Breite
  * begrenzt.
  * @param {any} tip
  * @param {any} element

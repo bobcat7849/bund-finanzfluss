@@ -82,8 +82,59 @@ export function legalLines(rules) {
 }
 
 /**
+ * Titel eines Bandes aus Bindungsart und Zweck.
+ * @param {string} binding
+ * @param {string} purpose
+ * @param {typeof STRINGS} strings
+ * @returns {string}
+ */
+function bandTitle(binding, purpose, strings) {
+  return binding && purpose ? strings.tooltip.band(binding, purpose) : purpose || binding;
+}
+
+/**
+ * Regelzeilen eines Bandes: Regeltext je kuratierter Regel, Quelle und
+ * Rechtsgrund. Ohne Titel und ohne Betrag/Anteil.
+ * @param {Array<Record<string, any>>} rules
+ * @param {typeof STRINGS} strings
+ * @returns {Array<string>}
+ */
+function ruleDetailLines(rules, strings) {
+  const lines = [];
+  for (const rule of rules) {
+    lines.push(muted(strings.tooltip.rule(rule.base || "", rule.amount, rule.baseValue, rule.rule || "")));
+  }
+  if (rules.length) {
+    lines.push(small(`${esc(strings.tooltip.source)}: ${sourceLines(rules)}`));
+    const legal = legalLines(rules);
+    if (legal) lines.push(small(`${esc(strings.tooltip.legal)}: ${legal}`));
+  }
+  return lines;
+}
+
+/**
+ * Band-Regeln für kombinierte Bezeichnungen (FR-004): Bindungsart, Regeltext,
+ * Quelle und Rechtsgrund — ohne Betrag und Anteil.
+ * @param {Record<string, any>} band
+ * @param {typeof STRINGS} [strings]
+ * @returns {string}
+ */
+export function bandRulesTooltip(band, strings = STRINGS) {
+  if (!band) return "";
+  const rules = Array.isArray(band.rules) ? band.rules : [];
+  const binding = band.binding || "";
+  const purpose = band.purposeLabel || band.purpose || "";
+  const lines = [];
+  const title = bandTitle(binding, purpose, strings);
+  if (title) lines.push(bold(title));
+  lines.push(...ruleDetailLines(rules, strings));
+  return lines.join("<br>");
+}
+
+/**
  * Tooltip eines Knotens: Name, Betrag, Anteil am Seiten-Total; bei gebundenen
  * Einnahmen zusätzlich Zweckbindung, Betrag, Quelle und Rechtsgrund (FR-004).
+ * Sonderrechnungen zeigen keinen Anteil am Seiten-Total.
  * @param {Record<string, any>} node
  * @param {typeof STRINGS} [strings]
  * @returns {string}
@@ -96,7 +147,7 @@ export function nodeTooltip(node, strings = STRINGS) {
 
   if (Number.isFinite(node.value)) {
     lines.push(esc(mio(node.value)));
-    if (Number.isFinite(node.total)) {
+    if (Number.isFinite(node.total) && node.kind !== "sonderrechnung") {
       lines.push(muted(strings.tooltip.share(node.value, node.total, node.kind)));
     }
   }
@@ -117,6 +168,13 @@ export function nodeTooltip(node, strings = STRINGS) {
 
   if (node.residual) lines.push(muted(strings.tooltip.residual));
   if (node.note) lines.push(muted(node.note));
+
+  const bandRules = Array.isArray(node.bandRules) ? node.bandRules : [];
+  for (const band of bandRules) {
+    const block = bandRulesTooltip(band, strings);
+    if (block) lines.push(block);
+  }
+
   if (node.hasChildren) lines.push(muted(strings.tooltip.focus));
 
   return lines.join("<br>");
@@ -133,21 +191,21 @@ export function nodeTooltip(node, strings = STRINGS) {
 export function bandTooltip(band, incomeTotal, strings = STRINGS) {
   if (!band) return "";
   const rules = Array.isArray(band.rules) ? band.rules : [];
-  const lines = [bold(strings.tooltip.band(band.binding || "", band.purposeLabel || band.purpose || ""))];
+  const lines = [
+    bold(
+      bandTitle(
+        band.binding || "",
+        band.purposeLabel || band.purpose || "",
+        strings,
+      ),
+    ),
+  ];
 
   if (Number.isFinite(band.amount)) {
     lines.push(esc(strings.tooltip.bandShare(band.amount, incomeTotal)));
   }
 
-  for (const rule of rules) {
-    lines.push(muted(strings.tooltip.rule(rule.base || "", rule.amount, rule.baseValue, rule.rule || "")));
-  }
-
-  if (rules.length) {
-    lines.push(small(`${esc(strings.tooltip.source)}: ${sourceLines(rules)}`));
-    const legal = legalLines(rules);
-    if (legal) lines.push(small(`${esc(strings.tooltip.legal)}: ${legal}`));
-  }
+  lines.push(...ruleDetailLines(rules, strings));
 
   return lines.join("<br>");
 }

@@ -109,7 +109,7 @@ test("TC-2.2 (FR-002/NFR-005) Boot füllt Kopfzahlen, Legende, Fusszeile, Fallba
     nodes.get("legend-text").textContent.includes("24'736.7 Mio. CHF (28.2 % der Einnahmen)"),
   );
   assert.equal(nodes.get("crumb").textContent, "Ebene 1 · Aufgabengebiete und Einnahmearten");
-  assert.equal(nodes.get("hint").textContent, "Klick auf einen Knoten = Fokus");
+  assert.equal(nodes.get("hint").textContent, "Klick auf eine Einnahme oder Ausgabe = Fokus");
 
   // NFR-007: ohne ECharts bleibt das Fallback-Panel sichtbar.
   assert.equal(result.chartAvailable, false);

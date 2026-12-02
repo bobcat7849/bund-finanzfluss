@@ -58,7 +58,7 @@ EXPENSE_ITEM_LEVEL = 3
 
 BINDINGS = ("Zweckbindung", "Kantonsanteil")
 ZIELARTEN = ("budget", "sonderrechnung")
-SONDERRECHNUNG_NOTE = "Sonderrechnung, ausserhalb der Bundesrechnung"
+SONDERRECHNUNG_NOTE = "Sonderrechnung, nicht im Ausgaben-Total enthalten"
 
 SPEZ = "EFV, Spezialfinanzierungen 2025 (SPEZ)"
 SPEZ_URL = "https://www.efv.admin.ch/dam/de/sd-web/yr-cd3WxLQn1/SPEZ%20F_DE.pdf"
@@ -107,14 +107,14 @@ def _rule(
 
 
 # FR-012: 20 kuratierte Bandregeln (docs/earmarks.md), Rechnung 2025.
-# Feldschema je Regel: anchor (sichtbarer Einnahme-Knoten), base (exakte
+# Feldschema je Regel: anchor (Einnahme, von der das Band abzweigt), base (exakte
 # CSV-Zeile), amount, binding, rule, purpose/purposeLabel, zielArt, expenseGroup /
 # expenseChild, note, source(+Url), legal(+Url).
 # zielArt «budget»: Ziel ist ein Konto der Bundesrechnung (Gruppe › Kind im
 # Ausgaben-Baum); es gilt die harte Prüfung Bandsumme je Kind ≤ Kindwert.
 # zielArt «sonderrechnung»: Ziel ist eine Sonderrechnung ausserhalb der
 # Bundesrechnung; expenseGroup/expenseChild tragen den Zielnamen und werden im
-# Modell zu eigenen rechten Zielknoten (nicht Teil des Ausgaben-Totals).
+# Modell zu rechten Sonderrechnungen (nicht Teil des Ausgaben-Totals).
 EARMARKS = [
     # 14 recherchierte Zweckbindungen ≥ 100 Mio.
     _rule(
@@ -710,7 +710,7 @@ def collect_bases(income_rows):
 
 
 def attach_earmarks(budget, rows):
-    """FR-012: Anker, Basiszeile, Ziel und Bandsumme je Kind hart prüfen."""
+    """FR-012: Einnahme, Basiszeile, Ziel und Bandsumme je Kind hart prüfen."""
     income_rows = [row for row in rows if row["topic"] == TOPIC_INCOME]
     bases = collect_bases(income_rows)
     visible = {
@@ -737,8 +737,8 @@ def attach_earmarks(budget, rows):
             )
         if rule["anchor"] not in visible:
             raise BuildError(
-                f"Zweckbindungsregel {number}: Anker «{rule['anchor']}» ist kein "
-                f"sichtbarer Knoten im Topic «{TOPIC_INCOME}»"
+                f"Zweckbindungsregel {number}: Einnahme «{rule['anchor']}» ist keine "
+                f"sichtbare Einnahme im Topic «{TOPIC_INCOME}»"
             )
         target = (rule["expenseGroup"], rule["expenseChild"])
         band_by_anchor[rule["anchor"]] = round(
@@ -776,8 +776,8 @@ def attach_earmarks(budget, rows):
         anchor_value = anchor_values.get(anchor, 0.0)
         if band_sum > anchor_value + tolerance(anchor_value):
             raise BuildError(
-                f"Zweckbindungen: Anker «{anchor}»: Bandsumme {band_sum} übersteigt "
-                f"Ankerwert {anchor_value} Mio. CHF"
+                f"Zweckbindungen: Einnahme «{anchor}»: Bandsumme {band_sum} übersteigt "
+                f"den Wert der Einnahme {anchor_value} Mio. CHF"
             )
 
     budget["earmarks"] = rules

@@ -6,7 +6,7 @@
   position: relative;
   display: flex;
   flex: 1 1 auto;
-  /* Bewusst hoch: die je-Band-Pillen (bis 18 Stück) brauchen ein 14-px-Raster
+  /* Bewusst hoch: die je-Band-Bezeichnungen (bis 18 Stück) brauchen ein 14-px-Raster
      über die ganze Einnahmen-Spalte — die Seite scrollt dafür. */
   min-height: 1000px;
 }
@@ -63,6 +63,11 @@
 
 .label--band {
   color: var(--earmark);
+}
+
+/* Sonderrechnungs-Bezeichnung rechts: gedämpfter Text (--muted); Ausgaben/summary bleiben --ink. */
+.label--sonder {
+  color: var(--muted);
 }
 
 .label--action {

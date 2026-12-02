@@ -131,11 +131,197 @@ function budgetWithSonder() {
   budget.sonderrechnungen = [
     {
       name: "BIF",
-      note: "Sonderrechnung, ausserhalb der Bundesrechnung",
+      note: "Sonderrechnung, nicht im Ausgaben-Total enthalten",
       total: 5,
     },
   ];
   return budget;
+}
+
+/** Mini-Budget mit vollgebundener Einnahme, Poolrest und fünf Sonderrechnungen. */
+function budgetWithLabelExceptions() {
+  return {
+    meta: { year: 2025, label: "Staatsrechnung 2025", unit: "Mio. CHF" },
+    totals: { income: 100, expenses: 100, saldo: 0 },
+    income: {
+      name: "Einnahmen",
+      total: 100,
+      children: [
+        {
+          name: "Fiskaleinnahmen",
+          value: 100,
+          children: [
+            { name: "Spielbankenabgabe", value: 20 },
+            { name: "Verrechnungssteuer", value: 30 },
+            { name: "Übrige Verbrauchssteuern", value: 10 },
+            { name: "Lenkungsabgaben", value: 10 },
+            { name: "Ausgleichseinnahme", value: 30 },
+          ],
+        },
+      ],
+    },
+    expenses: {
+      name: "Ausgaben",
+      total: 100,
+      children: [
+        {
+          name: "Soziale Wohlfahrt",
+          value: 60,
+          children: [{ name: "Altersversicherung", value: 60 }],
+        },
+        {
+          name: "Finanzen und Steuern",
+          value: 20,
+          children: [{ name: "Anteile an Bundeseinnahmen", value: 20 }],
+        },
+        {
+          name: "Verkehr",
+          value: 20,
+          children: [{ name: "Strassenverkehr", value: 20 }],
+        },
+      ],
+    },
+    earmarks: [
+      rule({
+        anchor: "Spielbankenabgabe",
+        base: "Spielbankenabgabe",
+        baseValue: 20,
+        amount: 20,
+        rule: "100 % der Spielbankenabgabe an die AHV",
+        purpose: "AHV",
+        purposeLabel: "AHV (Spielbankenabgabe)",
+        expenseGroup: "Soziale Wohlfahrt",
+        expenseChild: "Altersversicherung",
+      }),
+      rule({
+        anchor: "Verrechnungssteuer",
+        base: "Verrechnungssteuer",
+        baseValue: 30,
+        amount: 5,
+        rule: "Kantonsanteil der Verrechnungssteuer",
+        purpose: "Kantone",
+        purposeLabel: "Kantone (Verrechnungssteuer)",
+        expenseGroup: "Finanzen und Steuern",
+        expenseChild: "Anteile an Bundeseinnahmen",
+      }),
+      rule({
+        anchor: "Übrige Verbrauchssteuern",
+        base: "Übrige Verbrauchssteuern",
+        baseValue: 10,
+        amount: 1,
+        rule: "Mineralölsteuer-Zuschlag an den NAF",
+        purpose: "Nationalstrassen Mineralöl",
+        purposeLabel: "Nationalstrassen (Mineralölsteuer-Zuschlag)",
+        zielArt: "sonderrechnung",
+        expenseGroup: "NAF",
+        expenseChild: "NAF",
+      }),
+      rule({
+        anchor: "Übrige Verbrauchssteuern",
+        base: "Übrige Verbrauchssteuern",
+        baseValue: 10,
+        amount: 1,
+        rule: "Automobilsteuer an den NAF",
+        purpose: "Nationalstrassen Automobil",
+        purposeLabel: "Nationalstrassen (Automobilsteuer)",
+        zielArt: "sonderrechnung",
+        expenseGroup: "NAF",
+        expenseChild: "NAF",
+      }),
+      rule({
+        anchor: "Übrige Verbrauchssteuern",
+        base: "Übrige Verbrauchssteuern",
+        baseValue: 10,
+        amount: 3,
+        rule: "Netzzuschlag an den Netzzuschlagsfonds",
+        purpose: "Netzzuschlag",
+        purposeLabel: "Netzzuschlagsfonds (Netzzuschlag)",
+        zielArt: "sonderrechnung",
+        expenseGroup: "Netzzuschlagsfonds",
+        expenseChild: "Netzzuschlagsfonds",
+      }),
+      rule({
+        anchor: "Lenkungsabgaben",
+        base: "Lenkungsabgaben",
+        baseValue: 10,
+        amount: 2,
+        rule: "Gebäudeprogramm aus den Lenkungsabgaben",
+        purpose: "Gebäudeprogramm",
+        purposeLabel: "Rückverteilung, Gebäudeprogramm, Technologiefonds",
+        zielArt: "sonderrechnung",
+        expenseGroup: "Rückverteilung / Gebäudeprogramm",
+        expenseChild: "Rückverteilung / Gebäudeprogramm",
+      }),
+      rule({
+        anchor: "Lenkungsabgaben",
+        base: "Lenkungsabgaben",
+        baseValue: 10,
+        amount: 1,
+        rule: "Rückverteilung VOC/HEL",
+        purpose: "Rückverteilung",
+        purposeLabel: "Rückverteilung (Lenkungsabgabe VOC/HEL)",
+        zielArt: "sonderrechnung",
+        expenseGroup: "Rückverteilung",
+        expenseChild: "Rückverteilung",
+      }),
+      rule({
+        anchor: "Lenkungsabgaben",
+        base: "Lenkungsabgaben",
+        baseValue: 10,
+        amount: 1,
+        rule: "CO₂-Sanktion an den NAF",
+        purpose: "Nationalstrassen CO₂",
+        purposeLabel: "Nationalstrassen (CO₂-Sanktion)",
+        zielArt: "sonderrechnung",
+        expenseGroup: "NAF",
+        expenseChild: "NAF",
+      }),
+      rule({
+        anchor: "Lenkungsabgaben",
+        base: "Lenkungsabgaben",
+        baseValue: 10,
+        amount: 2,
+        rule: "Bahninfrastruktur aus den Lenkungsabgaben",
+        purpose: "Bahninfrastruktur Lenkungsabgaben",
+        purposeLabel: "Bahninfrastruktur (Lenkungsabgaben)",
+        zielArt: "sonderrechnung",
+        expenseGroup: "BIF",
+        expenseChild: "BIF",
+      }),
+      rule({
+        anchor: "Übrige Verbrauchssteuern",
+        base: "Übrige Verbrauchssteuern",
+        baseValue: 10,
+        amount: 1,
+        rule: "Testband an den BIF",
+        purpose: "Bahninfrastruktur Testband",
+        purposeLabel: "Bahninfrastruktur (Testband)",
+        zielArt: "sonderrechnung",
+        expenseGroup: "BIF",
+        expenseChild: "BIF",
+      }),
+    ],
+    earmarksTotal: 37,
+    sonderrechnungen: [
+      { name: "NAF", note: "Sonderrechnung, nicht im Ausgaben-Total enthalten", total: 3 },
+      { name: "BIF", note: "Sonderrechnung, nicht im Ausgaben-Total enthalten", total: 3 },
+      {
+        name: "Netzzuschlagsfonds",
+        note: "Sonderrechnung, nicht im Ausgaben-Total enthalten",
+        total: 3,
+      },
+      {
+        name: "Rückverteilung / Gebäudeprogramm",
+        note: "Sonderrechnung, nicht im Ausgaben-Total enthalten",
+        total: 2,
+      },
+      {
+        name: "Rückverteilung",
+        note: "Sonderrechnung, nicht im Ausgaben-Total enthalten",
+        total: 1,
+      },
+    ],
+  };
 }
 
 /** Ein-/Ausgangssummen je Knoten-ID aus den Kanten. */
@@ -172,7 +358,7 @@ test("TC-4.1 (FR-005) Band-Abzug ohne Doppelzählung", () => {
   assert.equal(toBund("Direkte Bundessteuer").value, 15);
   assert.equal(toBund("Übrige Einnahmen").value, 40);
 
-  // Knoten-Bilanz: Bund ein = aus, Senken ein = Wert, Quellen aus = Wert.
+  // Knoten-Bilanz: Bund ein = aus, Ziele ein = Wert, Einnahmen aus = Wert.
   const { inflow, outflow } = flowSums(model);
   for (const node of model.nodes) {
     const incoming = inflow.get(node.id) || 0;
@@ -282,6 +468,106 @@ test("TC-4.4 (FR-007) Einnahmen-Fokus", () => {
   );
 });
 
+test("FR-003 Ausnahme: vollgebundene Einnahme wird eine Bezeichnung, ihr Band entfällt", () => {
+  const model = buildModel(budgetWithLabelExceptions());
+  const merged = model.labels.filter((label) => label.kind === "income" && label.merged);
+
+  assert.equal(merged.length, 1, "genau die vollgebundene Einnahme ist zusammengefasst");
+  assert.equal(merged[0].name, "Spielbankenabgabe (AHV)");
+  assert.equal(merged[0].value, 20);
+  assert.equal(`${merged[0].name} ${merged[0].amount}`, "Spielbankenabgabe (AHV) 20.0 Mio.");
+  assert.ok(
+    !model.labels.some(
+      (label) => label.kind === "band" && label.name === "AHV (Spielbankenabgabe)",
+    ),
+    "das Band erhält keine eigene Bezeichnung",
+  );
+  const spielband = model.edges.find(
+    (edge) => edge.kind === "band" && edge.band.anchor === "Spielbankenabgabe",
+  );
+  assert.equal(spielband.label, null);
+
+  // Nur ein Band, aber Poolrest: Einnahmen- und Band-Bezeichnung bleiben getrennt.
+  const verrechnung = model.labels.find(
+    (label) => label.kind === "income" && label.name === "Verrechnungssteuer",
+  );
+  assert.ok(verrechnung);
+  assert.ok(!verrechnung.merged);
+  assert.ok(
+    model.labels.some(
+      (label) => label.kind === "band" && label.name === "Kantone (Verrechnungssteuer)",
+    ),
+  );
+  const kantonBand = model.edges.find(
+    (edge) => edge.kind === "band" && edge.band.anchor === "Verrechnungssteuer",
+  );
+  assert.ok(kantonBand.label);
+});
+
+test("FR-003 Ausnahme: Ein-Band-Sonderrechnungen ohne Band-Bezeichnung, Sonderrechnungen rechts", () => {
+  const model = buildModel(budgetWithLabelExceptions());
+  const singleSink = ["Netzzuschlagsfonds", "Rückverteilung / Gebäudeprogramm", "Rückverteilung"];
+  const multiSink = ["NAF", "BIF"];
+
+  for (const name of singleSink) {
+    assert.ok(
+      !model.labels.some((label) => label.kind === "band" && label.target === name),
+      `${name}: keine Band-Bezeichnung`,
+    );
+    const edge = model.edges.find((item) => item.kind === "band" && item.target === "sonder:" + name);
+    assert.equal(edge.label, null);
+  }
+  for (const name of multiSink) {
+    assert.ok(
+      model.labels.some((label) => label.kind === "band" && label.target === name),
+      `${name}: Band-Bezeichnung bleibt`,
+    );
+  }
+
+  const sinks = model.labels.filter((label) => label.kind === "sonderrechnung");
+  assert.equal(sinks.length, 5);
+  assert.deepEqual(
+    sinks.map((label) => label.name).sort(),
+    [
+      "BIF",
+      "NAF",
+      "Netzzuschlagsfonds",
+      "Rückverteilung",
+      "Rückverteilung / Gebäudeprogramm",
+    ].sort(),
+  );
+  for (const label of sinks) {
+    assert.equal(label.side, "right");
+    const node = model.nodes.find((item) => item.id === label.id);
+    assert.equal(label.value, node.value);
+    assert.ok(node.note.length > 0, `${label.name}: Sonderrechnungs-Hinweis`);
+  }
+});
+
+test("FR-003 Skip verengt auf Sonderrechnungen: budget-Ziel mit einem Band behält Bezeichnung", () => {
+  const model = buildModel(budgetWithLabelExceptions());
+  const band = model.labels.find(
+    (label) => label.kind === "band" && label.target === "Finanzen und Steuern",
+  );
+  assert.ok(band, "budget-Ziel mit genau einem Band behält seine Band-Bezeichnung");
+  assert.equal(band.name, "Kantone (Verrechnungssteuer)");
+});
+
+test("FR-003 Ausnahme gilt auch im Ausgaben-Fokus", () => {
+  const model = buildModel(budgetWithLabelExceptions(), {
+    side: "expense",
+    name: "Soziale Wohlfahrt",
+  });
+  const merged = model.labels.filter((label) => label.kind === "income" && label.merged);
+  assert.equal(merged.length, 1);
+  assert.equal(merged[0].name, "Spielbankenabgabe (AHV)");
+  assert.ok(!model.labels.some((label) => label.kind === "band"));
+  const band = model.edges.find(
+    (edge) => edge.kind === "band" && edge.band.anchor === "Spielbankenabgabe",
+  );
+  assert.equal(band.label, null);
+});
+
 test("TC-4.5 (FR-005) Band-Gruppen als Auswertungsstruktur und Tooltip-Daten", () => {
   const model = buildModel(budgetFixture());
   assert.equal(model.outBySource.Mehrwertsteuer, 5);
@@ -367,7 +653,7 @@ test("FR-003/FR-012c je Band-Fluss ein Label, auch bei gleicher Quelle und gleic
   const bandLabels = model.labels.filter((label) => label.kind === "band");
   const bandEdges = model.edges.filter((edge) => edge.kind === "band");
 
-  assert.equal(bandLabels.length, 2, "eine Pille je Band statt je Ziel");
+  assert.equal(bandLabels.length, 2, "eine Bezeichnung je Band statt je Ziel");
   assert.equal(bandEdges.length, 2);
   assert.equal(bandLabels[0].name, "Nationalstrassen (Automobilsteuer)");
   assert.equal(bandLabels[1].name, "Nationalstrassen (Nationalstrassenabgabe)");
@@ -385,25 +671,31 @@ test("FR-003/FR-012c je Band-Fluss ein Label, auch bei gleicher Quelle und gleic
   assert.equal(model.nodes.find((node) => node.kind === "bund").value, 85);
 });
 
-test("P1 (FR-005) Sonderrechnungs-Band: eigener rechter Zielknoten, kein Doppelzählen", () => {
+test("P1 (FR-005) Sonderrechnungs-Band: eigene rechte Sonderrechnung, kein Doppelzählen", () => {
   const model = buildModel(budgetWithSonder());
   const sink = model.nodes.find((node) => node.kind === "sonderrechnung");
 
-  assert.ok(sink, "Sonderrechnungs-Zielknoten fehlt");
+  assert.ok(sink, "Sonderrechnung fehlt");
   assert.equal(sink.id, "sonder:BIF");
   assert.equal(sink.name, "BIF");
   assert.equal(sink.value, 5);
   assert.equal(sink.side, "expense");
-  assert.equal(sink.note, "Sonderrechnung, ausserhalb der Bundesrechnung");
+  assert.equal(sink.note, "Sonderrechnung, nicht im Ausgaben-Total enthalten");
 
   const band = model.edges.find((edge) => edge.target === "sonder:BIF");
   assert.equal(band.source, "income:Direkte Bundessteuer");
   assert.equal(band.kind, "band");
   assert.equal(band.value, 5);
 
-  // Band-Label links, aber kein Label für den rechten Sonderrechnungs-Knoten.
-  const label = model.labels.find((item) => item.kind === "band" && item.target === "BIF");
-  assert.equal(label.name, "Bahninfrastruktur (Testband)");
+  // BIF empfängt hier genau ein Band: keine Band-Bezeichnung links, dafür die
+  // Sonderrechnung rechts. Keine Ausgaben-Bezeichnung für BIF.
+  assert.ok(!model.labels.some((item) => item.kind === "band" && item.target === "BIF"));
+  const sinkLabel = model.labels.find(
+    (item) => item.kind === "sonderrechnung" && item.id === "sonder:BIF",
+  );
+  assert.equal(sinkLabel.name, "BIF");
+  assert.equal(sinkLabel.value, 5);
+  assert.equal(sinkLabel.side, "right");
   assert.ok(!model.labels.some((item) => item.kind === "expense" && item.name === "BIF"));
 
   // Das Band zählt nicht zum Ausgabenbaum und nicht in byExpense.
@@ -411,7 +703,7 @@ test("P1 (FR-005) Sonderrechnungs-Band: eigener rechter Zielknoten, kein Doppelz
   assert.equal(model.byExpense.Altersversicherung.band, 10);
   assert.equal(model.byExpense.Krankenversicherung.band, 5);
 
-  // Nur der Band-Zufluss speist die Senke; Bund bleibt über den Restausgleich bilanziert.
+  // Nur der Band-Zufluss speist die Sonderrechnung; Bund bleibt über den Restausgleich bilanziert.
   const { inflow, outflow } = flowSums(model);
   assert.equal(inflow.get("sonder:BIF"), 5);
   assert.equal(outflow.get("sonder:BIF") || 0, 0);

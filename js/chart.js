@@ -48,7 +48,7 @@ const NODE_COLORS = Object.freeze({
 const DEPTH_BY_SIDE = Object.freeze({ income: 0, center: 1, expense: 2 });
 const EPSILON = 0.05;
 
-/** Maximalbreite der Label-Pillen (px, deckt sich mit js/labels.js). */
+/** Maximalbreite der Bezeichnungen (px, deckt sich mit js/labels.js). */
 const LABEL_PILL_MAX = 230;
 /** Anteil der Chart-Breite je Label-Spalte im Mobil-Modus (deckt sich mit js/labels.js). */
 const LABEL_PILL_SHARE = 0.29;
@@ -57,7 +57,7 @@ const GUTTER_MIN = 96;
 const GUTTER_MAX = LABEL_PILL_MAX + 10;
 
 /**
- * Canvas-Rand je Seite, damit Knotenspalten rechts der breitesten Label-Pille
+ * Canvas-Rand je Seite, damit Knotenspalten rechts der breitesten Bezeichnung
  * beginnen (Rider #6/C). Wächst mit der Chart-Breite bis {GUTTER_MAX}.
  * @param {number} [width] Chart-Breite in px
  * @returns {number}
@@ -133,7 +133,7 @@ function edgeData(edge) {
  * Restausgleich der Mitte (FR-007): Bund- und Fokus-Knoten halten Ein- und
  * Ausgangssumme gleich. Fehlt im Modell ein Rest (etwa der Saldo der
  * Gesamtansicht), kommt hier ein unsichtbarer Knoten samt unsichtbarer Kante
- * dazu. Links und Senken der Aussen-Spalten bleiben unangetastet.
+ * dazu. Links und rechte Aussen-Spalte bleiben unangetastet.
  * @param {Array<Record<string, any>>} data
  * @param {Array<Record<string, any>>} links
  */
@@ -175,7 +175,7 @@ function balanceCenter(data, links) {
 
 /**
  * Knotenabstand der Sankey-Spalten (px): wächst mit der Chart-Höhe, damit die
- * Band-Etiketten ihrer Anker mir kleinerem Ausgleich folgen können. Ohne
+ * Band-Bezeichnungen ihrem Bezug mit kleinerem Ausgleich folgen können. Ohne
  * Messung (Tests, jsdom) bleibt das bisherige Mobile-Mass 16.
  * @param {number} [height] Chart-Höhe in px
  * @returns {number}

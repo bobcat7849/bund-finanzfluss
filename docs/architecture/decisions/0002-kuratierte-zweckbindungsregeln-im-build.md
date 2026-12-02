@@ -18,9 +18,9 @@ verlangen, dass veraltete Namen früh und hart erkannt werden.
 
 Die 20 Bandregeln der Staatsrechnung 2025 (14 recherchierte gemäss docs/earmarks.md plus
 5 bestätigte Prototyp-Regeln) stehen als kuratierte Datentabelle in scripts/build_data.py.
-Je Regel: Ankerknoten (sichtbarer Einnahme-Knoten), Basis-CSV-Zeile, Betrag, Bindungsart,
-Regeltext, Zweck-Label, Ziel als «Gruppe › Kind», Quelle mit URL, Rechtsgrund mit URL.
-Der Build prüft hart: jede Basis-CSV-Zeile, jeder Ankerknoten und jedes Ziel muss in den
+Je Regel: Einnahme, von der das Band abzweigt (Feldname `anchor`), Basis-CSV-Zeile, Betrag, Bindungsart,
+Regeltext, Zweck-Feld (`purposeLabel`), Ziel als «Gruppe › Kind», Quelle mit URL, Rechtsgrund mit URL.
+Der Build prüft hart: jede Basis-CSV-Zeile, jede Einnahme, von der ein Band abzweigt, und jedes Ziel muss in den
 aus der CSV gebauten Bäumen existieren — Abbruch statt stiller Weglassung. Fussnoten-Daten
 (kleine Zweckbindungen < 100 Mio., Serafe off-budget, MWST-Offenheit 50 Mio.,
 null eingelegte Mineralölsteuer-Grundsteuer) werden alongside kuratiert und mitgeliefert.

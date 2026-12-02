@@ -46,8 +46,9 @@ Kontrast (gemessen, WCAG 2.1 AA):
 | Fliesstext `--ink` auf `--paper` | 14.81:1 |
 | Nebentext `--muted` auf `--paper` (Legende, Fussnoten, Brotkrume, Fusszeile) | 5.21:1 |
 | Saldo `--accent` auf `--paper` | 6.61:1 |
-| Band-Label `--earmark` auf Weiss | 6.92:1 |
-| Labels `--ink` auf Weiss | 16.06:1 |
+| Band-Bezeichnung `--earmark` auf Weiss | 6.92:1 |
+| Bezeichnungen `--ink` auf Weiss | 16.06:1 |
+| Sonderrechnungs-Bezeichnung `--muted` auf Weiss | 5.65:1 |
 | Tooltip weiss auf `#0d1f26` (auch `tip__muted`/`tip__small`) | 10.64:1 |
 | Bernstein-Band auf Chart-Fläche (Deckkraft 1,0) | 6.15:1 |
 | Bernstein-Band auf grauem Fluss `--flow` (Deckkraft 1,0) | 3.57:1 |
@@ -55,11 +56,11 @@ Kontrast (gemessen, WCAG 2.1 AA):
 Manueller Gerätepass vor dem Launch (nicht CI-fähig, braucht Safari/WebKit und echte Geräte; ohne Safari-Zugang als `needs-human` melden):
 
 - [ ] Letzte zwei Hauptversionen Chrome, Edge, Firefox und Safari (Desktop): Darstellung, Fokus-Modus, Tooltips, «← zurück».
-- [ ] Mobile Safari (iOS) und Chrome (Android): erster Tap zeigt den Tooltip, zweiter Tap auf dasselbe Element den Fokus; Band-Labels zeigen nur den Tooltip.
+- [ ] Mobile Safari (iOS) und Chrome (Android): erster Tap zeigt den Tooltip, zweiter Tap auf dasselbe Element den Fokus; Band-Bezeichnungen zeigen nur den Tooltip.
 - [ ] 390 px auf einem echten Gerät (oder DevTools-Gerätemulation): kein horizontales Scrollen, lesbar, fingerbreite Ziele.
 
 ## Status
 
 - Produktionsgerüst: statisches Skelett (`index.html`), Design-Tokens (`css/base.css`, `css/sankey.css`), ES-Module (`js/`) mit CDN-Fallback für ECharts, Sankey-Chart, HTML-Label-Overlay mit Tooltips, Fokus-Modus sowie Legende und Fussnoten der Zweckbindungen aus `data/budget.js`.
-- UI-Prototyp validiert: Variante A «Voll-Sankey» (Branch `prototype/sankey-ui`) mit Fokus-Drilldown, zweckgebundenen Steuerflüssen und einheitlicher Label-Spalte links.
+- UI-Prototyp validiert: Variante A «Voll-Sankey» (Branch `prototype/sankey-ui`) mit Fokus-Modus, zweckgebundenen Steuerflüssen und einheitlicher Bezeichnungs-Spalte links.
 - Umsetzung läuft über den Issue-Workflow in diesem Repo.

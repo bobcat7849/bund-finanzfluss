@@ -1,4 +1,4 @@
-# ADR-0001: ECharts rendert die Flüsse, alle Labels und Tooltips laufen über ein HTML-Overlay
+# ADR-0001: ECharts rendert die Flüsse, alle Bezeichnungen und Tooltips laufen über ein HTML-Overlay
 
 **Status:** Accepted
 **Date:** 2026-11-29
@@ -9,16 +9,16 @@
 C-004 schreibt Apache ECharts per CDN ohne Build-Step vor; C-005 schreibt vor, dass
 Label-Platzierung, Klick und Tooltips über eine HTML-Schicht über der Canvas laufen,
 weil ECharts Sankey-Labels als Canvas-Text nur in Kantenmitte platziert. Die Anforderungen
-FR-003 (eine Label-Spalte am linken Rand, je Band-Fluss ein Label am eigenen Band verankert, Ausgaben-Labels linksbündig),
-FR-004 (Tooltip auf jedem Label) und NFR-005 (Text bei 200 % Zoom lesbar) sind mit den
+FR-003 (eine Bezeichnungs-Spalte am linken Rand, je Band eine Bezeichnung am eigenen Band verankert, Ausgaben-Bezeichnungen linksbündig),
+FR-004 (Tooltip auf jeder Bezeichnung) und NFR-005 (Text bei 200 % Zoom lesbar) sind mit den
 ECharts-eigenen Label-Mechanismen nicht erreichbar. Der validierte Prototyp (Variante A,
 Branch prototype/sankey-ui) hat das Overlay-Muster bereits demonstriert.
 
 ## Decision
 
-ECharts (per CDN, Version exakt gepinnt, derzeit 5.5.1) rendert ausschliesslich Knoten,
-Flüsse und Geometrie. Sämtliche Beschriftung — Einnahmen-Spalte, Band-Labels, Ausgaben-Labels —
-sowie alle Tooltips und Klick-Ziele der Labels leben in einer HTML-Overlay-Schicht (`js/labels.js`,
+ECharts (per CDN, Version exakt gepinnt, derzeit 5.5.1) rendert ausschliesslich Diagramm-Elemente,
+Flüsse und Geometrie. Sämtliche Beschriftung — Einnahmen-Spalte, Band-Bezeichnungen, Ausgaben-Bezeichnungen —
+sowie alle Tooltips und Klick-Ziele der Bezeichnungen leben in einer HTML-Overlay-Schicht (`js/labels.js`,
 `js/tooltips.js`), die ihre Positionen aus der berechneten ECharts-Layout-Geometrie ableitet
 (`finished`-Event, `getGraph()`, `getItemLayout`, `layoutInfo`). Einziger Canvas-Klick:
 der zentrale Bund-Knoten als «zurück»-Ziel des Fokus-Modus (FR-006). Die Interaktion wird

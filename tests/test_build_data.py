@@ -19,6 +19,9 @@ ROOT = Path(__file__).resolve().parent.parent
 SCRIPT = ROOT / "scripts" / "build_data.py"
 COMMITTED_CSV = ROOT / "data" / "raw" / "bundeshaushalt_de.csv"
 
+sys.path.insert(0, str(ROOT))
+from scripts.build_data import SONDERRECHNUNG_NOTE  # noqa: E402
+
 TOPIC_INCOME = "Einnahmen"
 TOPIC_EXPENSE = "Ausgaben nach Aufgabengebiet"
 TOPIC_BALANCE = "Bilanz"
@@ -105,7 +108,7 @@ def round_mio(value):
 
 
 # Die Einnahmen-Fixture wird beim Schreiben ×100 skaliert, damit die harte
-# Anker-Pforte (Bandsumme je Einnahme-Anker ≤ Ankerwert, FR-011-Toleranz)
+# Einnahme-Pforte (Bandsumme je Einnahme ≤ Wert der Einnahme, FR-011-Toleranz)
 # realistische Grössenverhältnisse sieht. Die Tabaksteuer bleibt unskaliert,
 # damit TC-3.10 die CHF→Mio-Rundung an 1'932.0415 prüfen kann.
 INCOME_SCALE = 100
@@ -322,7 +325,7 @@ class TestSumChecks(BuildTestCase):
 
 
 class TestExistenceChecks(BuildTestCase):
-    """FR-012: Basiszeile, Anker und Ziel müssen existieren (Abbruch statt Weglassung)."""
+    """FR-012: Basiszeile, Einnahme und Ziel müssen existieren (Abbruch statt Weglassung)."""
 
     def test_tc_3_3_missing_base_aborts(self):
         income = copy.deepcopy(INCOME)
@@ -339,7 +342,7 @@ class TestExistenceChecks(BuildTestCase):
         income = copy.deepcopy(INCOME)
         items = income["Fiskaleinnahmen"]
         items["Sonstige Verbrauchssteuern"] = items.pop("Übrige Verbrauchssteuern")
-        self.assert_build_aborts(["Übrige Verbrauchssteuern", "Anker"], income=income)
+        self.assert_build_aborts(["Übrige Verbrauchssteuern", "Einnahme"], income=income)
 
     def test_tc_3_5_missing_target_aborts(self):
         expenses = copy.deepcopy(EXPENSES)
@@ -367,14 +370,14 @@ class TestExistenceChecks(BuildTestCase):
         )
 
     def test_tc_3_5_band_sum_exceeds_anchor_aborts(self):
-        """FR-012: Bandsumme je Einnahme-Anker ≤ Ankerwert (kein negativer toBund)."""
+        """FR-012: Bandsumme je Einnahme ≤ Wert der Einnahme (kein negativer toBund)."""
         income = copy.deepcopy(INCOME)
         income["Fiskaleinnahmen"]["Mehrwertsteuer"] = {
             "MWST, Allgemeine Bundesmittel": 1.0,
             "Krankenversicherung 5%": 1.0,
         }
         self.assert_build_aborts(
-            ["Anker «Mehrwertsteuer»", "Bandsumme", "Ankerwert"], income=income
+            ["Einnahme «Mehrwertsteuer»", "Bandsumme", "Wert der Einnahme"], income=income
         )
 
 
@@ -453,7 +456,7 @@ class TestHappyPath(BuildTestCase):
         self.assertEqual(destinations["BIF"]["total"], 774.0 + 758.0 + 296.0)
         self.assertEqual(destinations["Netzzuschlagsfonds"]["total"], 1228.0)
         for item in destinations.values():
-            self.assertIn("Sonderrechnung, ausserhalb der Bundesrechnung", item["note"])
+            self.assertIn(SONDERRECHNUNG_NOTE, item["note"])
 
         # Sonderrechnungs-Ziele stehen ausserhalb des Ausgabenbaums.
         targets = {

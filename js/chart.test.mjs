@@ -140,7 +140,7 @@ function budgetFixture(income = 100, sonder = false) {
       ? [
           {
             name: "BIF",
-            note: "Sonderrechnung, ausserhalb der Bundesrechnung",
+            note: "Sonderrechnung, nicht im Ausgaben-Total enthalten",
             total: 5,
           },
         ]
@@ -195,7 +195,7 @@ test("TC-5.1 (FR-001) Gesamtansicht: drei Spalten, Bänder, ausgeglichene Mitte"
     assert.notEqual(link.lineStyle.color, PALETTE.band);
   }
 
-  // Summen: die Mitte gleicht aus, Quellen und Senken tragen ihren Wert.
+  // Summen: die Mitte gleicht aus, Einnahmen und Ziele tragen ihren Wert.
   const { inflow, outflow } = flowSums(series(option).links);
   for (const node of series(option).data) {
     if (node.kind === "bund") {
@@ -219,7 +219,7 @@ test("TC-5.1 (FR-007) Saldo: unsichtbarer Restausgleich hält die Mitte im Gleic
   const option = buildOptions(buildModel(budgetFixture(110)));
   const rest = series(option).data.find((node) => node.kind === "hidden");
 
-  assert.ok(rest, "Restknoten für den Saldo fehlt");
+  assert.ok(rest, "Restausgleich für den Saldo fehlt");
   assert.equal(rest.itemStyle.opacity, 0);
   assert.equal(rest.silent, true);
   assert.equal(rest.depth, 2);
@@ -238,14 +238,14 @@ test("TC-5.1 (FR-007) Saldo: unsichtbarer Restausgleich hält die Mitte im Gleic
   assert.equal(nodeOf(option, "bund").value, 95, "FR-005: Bund-Höhe = Poolsumme");
 });
 
-test("TC-5.1 (FR-005) Sonderrechnungs-Senke am rechten Rand", () => {
+test("TC-5.1 (FR-005) Sonderrechnung am rechten Rand", () => {
   const option = buildOptions(buildModel(budgetFixture(100, true)));
   const sink = nodeOf(option, "sonder:BIF");
 
   assert.ok(sink, "Sonderrechnungs-Knoten fehlt");
   assert.equal(sink.kind, "sonderrechnung");
   assert.equal(sink.depth, 2);
-  assert.notEqual(sink.itemStyle.opacity, 0, "Senke ist sichtbar");
+  assert.notEqual(sink.itemStyle.opacity, 0, "Sonderrechnung ist sichtbar");
   assert.equal(sink.display, "BIF");
 
   const link = series(option).links.find((item) => item.target === "sonder:BIF");
@@ -283,7 +283,7 @@ test("TC-5.2 (FR-006) Ausgaben-Fokus: gefilterte Einnahmen, Rest unsichtbar", ()
   assert.equal(nodeOf(option, "bund").depth, 1);
   for (const name of expenses) assert.equal(nodeOf(option, name).depth, 2);
 
-  // Einnahmeseite: ein Restknoten «Übrige Einnahmen» (100 in der Fixture).
+  // Einnahmeseite: eine einzige Einnahme «Übrige Einnahmen» (100 in der Fixture).
   const income = series(option).data.filter((node) => node.kind === "income");
   assert.deepEqual(income, []);
   const residual = series(option).data.find((node) => node.kind === "residual");
@@ -548,7 +548,7 @@ test("Rider #5-S1 (FR-007) Restausgleich direkt: unsichtbarer Knoten hält die M
 
     const option = buildOptions(model);
     const rest = series(option).data.find((node) => node.kind === "hidden");
-    assert.ok(rest, "Restknoten fehlt");
+    assert.ok(rest, "Restausgleich fehlt");
     assert.equal(rest.itemStyle.opacity, 0);
     assert.equal(rest.silent, true);
     assert.equal(rest.depth, item.depth);

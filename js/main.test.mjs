@@ -62,7 +62,7 @@ test("TC-7.1 (FR-006) Fokus-Zustandsmaschine: Einstieg, eine Ebene, Rückweg", (
 test("TC-7.1/7.3 (FR-006, FR-007) Brotkrume und Hinweis je Modus", () => {
   const overview = describeFocus(null);
   assert.equal(overview.crumb, "Ebene 1 · Aufgabengebiete und Einnahmearten");
-  assert.equal(overview.hint, "Klick auf einen Knoten = Fokus");
+  assert.equal(overview.hint, "Klick auf eine Einnahme oder Ausgabe = Fokus");
   assert.equal(overview.backHidden, true);
 
   const expense = describeFocus({
@@ -75,7 +75,7 @@ test("TC-7.1/7.3 (FR-006, FR-007) Brotkrume und Hinweis je Modus", () => {
     expense.crumb,
     "Ausgaben › Soziale Wohlfahrt · Ausschnitt 30'034 von 87'570 · 34.3 %",
   );
-  assert.equal(expense.hint, "Klick auf den Mittelknoten = zurück");
+  assert.equal(expense.hint, "Klick auf den Knoten = zurück");
   assert.equal(expense.backHidden, false);
 
   const income = describeFocus({
@@ -88,7 +88,7 @@ test("TC-7.1/7.3 (FR-006, FR-007) Brotkrume und Hinweis je Modus", () => {
     income.crumb,
     "Einnahmen › Mehrwertsteuer · Ausschnitt 20'883 von 87'829 · 23.8 %",
   );
-  assert.equal(income.hint, "Klick auf den Mittelknoten = zurück");
+  assert.equal(income.hint, "Klick auf den Knoten = zurück");
 
   // Ohne Betrag/Total bleibt die Ausschnitt-Angabe weg (keine erfundenen Werte).
   const bare = describeFocus({ side: "expense", name: "Verkehr" });

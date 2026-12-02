@@ -6,7 +6,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 
-import { bandTooltip, nodeTooltip, sourceLines, legalLines } from "./tooltips.js";
+import { bandRulesTooltip, bandTooltip, nodeTooltip, sourceLines, legalLines } from "./tooltips.js";
 
 function rule(overrides = {}) {
   return {
@@ -33,9 +33,9 @@ test("Rider #5: node.note erscheint im Knoten-Tooltip (Sonderrechnung sichtbar)"
     kind: "sonderrechnung",
     value: 1228,
     total: 87569.9,
-    note: "Sonderrechnung, ausserhalb der Bundesrechnung",
+    note: "Sonderrechnung, nicht im Ausgaben-Total enthalten",
   });
-  assert.match(html, /Sonderrechnung, ausserhalb der Bundesrechnung/);
+  assert.match(html, /Sonderrechnung, nicht im Ausgaben-Total enthalten/);
   assert.match(html, /1&#39;228\.0 Mio\. CHF/);
 });
 
@@ -77,4 +77,17 @@ test("FR-004: Quelle und Rechtsgrund sind verlinkte https-Angaben", () => {
   );
   assert.match(html, /Quelle: <a /);
   assert.match(html, /Rechtsgrund: <a /);
+});
+
+test("FR-004 Band-Regeln: Bindungsart, Regeltext, Quelle, Rechtsgrund ohne Bandanteil", () => {
+  const html = bandRulesTooltip({
+    binding: "Zweckbindung",
+    purposeLabel: "AHV/IV (Tabaksteuer)",
+    rules: [rule()],
+  });
+  assert.match(html, /Zweckbindung: AHV\/IV \(Tabaksteuer\)/);
+  assert.match(html, /100 % der Tabaksteuer an die AHV\/IV/);
+  assert.match(html, /Quelle: <a /);
+  assert.match(html, /Rechtsgrund: <a /);
+  assert.ok(!html.includes("der Einnahmen"), "kein Anteil");
 });

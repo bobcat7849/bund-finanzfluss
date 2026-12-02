@@ -796,27 +796,27 @@ const BUDGET = {
   "sonderrechnungen": [
     {
       "name": "NAF",
-      "note": "Sonderrechnung, ausserhalb der Bundesrechnung",
+      "note": "Sonderrechnung, nicht im Ausgaben-Total enthalten",
       "total": 2675.0
     },
     {
       "name": "BIF",
-      "note": "Sonderrechnung, ausserhalb der Bundesrechnung",
+      "note": "Sonderrechnung, nicht im Ausgaben-Total enthalten",
       "total": 1828.0
     },
     {
       "name": "Netzzuschlagsfonds",
-      "note": "Sonderrechnung, ausserhalb der Bundesrechnung",
+      "note": "Sonderrechnung, nicht im Ausgaben-Total enthalten",
       "total": 1228.0
     },
     {
       "name": "Rückverteilung / Gebäudeprogramm",
-      "note": "Sonderrechnung, ausserhalb der Bundesrechnung",
+      "note": "Sonderrechnung, nicht im Ausgaben-Total enthalten",
       "total": 1166.0
     },
     {
       "name": "Rückverteilung",
-      "note": "Sonderrechnung, ausserhalb der Bundesrechnung",
+      "note": "Sonderrechnung, nicht im Ausgaben-Total enthalten",
       "total": 108.0
     }
   ],

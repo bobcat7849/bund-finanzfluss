@@ -69,8 +69,8 @@ export const STRINGS = Object.freeze({
     return `${root} › ${focus.name}${scope}`;
   },
 
-  hint: "Klick auf einen Knoten = Fokus",
-  hintFocus: "Klick auf den Mittelknoten = zurück",
+  hint: "Klick auf eine Einnahme oder Ausgabe = Fokus",
+  hintFocus: "Klick auf den Knoten = zurück",
 
   /**
    * Legende der Zweckbindungen mit Gesamtbetrag und Anteil (FR-005).
@@ -100,7 +100,7 @@ export const STRINGS = Object.freeze({
     earmarked: (items) => `davon zweckgebunden: ${items}`,
     earmarkItem: (value, purpose) => `${mio(value)} an ${purpose}`,
     residual: "Summe der übrigen Einnahmearten",
-    focus: "Klick: Fokus auf diesen Knoten",
+    focus: "Klick: Fokus auf diese Einnahme oder Ausgabe",
     back: "Klick: zurück zur Übersicht",
     band: (binding, purposeLabel) => `${binding}: ${purposeLabel}`,
     bandShare: (value, income) => `${mio(value)} · ${percent(value, income)} der Einnahmen`,

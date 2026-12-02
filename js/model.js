@@ -3,20 +3,20 @@
  * Summen. Kein DOM-Zugriff, keine Chart-Bibliothek — nur Daten und Format-
  * Helfer, damit `node --test` das Modul ohne Browser lädt (C-004).
  *
- * FR-005: Bänder je Regel vom Anker (sichtbare Einnahme) zum Ausgabenziel; der
+ * FR-005: Bänder je Regel von der Einnahme, von der sie abzweigen, zum Ausgabenziel; der
  * Bandbetrag wird vom Steuer-→-Bund-Fluss abgezogen, nie doppelt gezählt.
  * Zwei Zielarten: «budget» (Konto der Bundesrechnung) und «sonderrechnung»
- * (eigener rechter Zielknoten ausserhalb des Ausgaben-Totals, nur Band-Zufluss).
+ * (Sonderrechnung ausserhalb des Ausgaben-Totals, nur Band-Zufluss).
  * FR-007: Ausschnitt-Summen samt Anteil; unsichtbarer Restausgleich.
  * FR-008: Im Ausgaben-Fokus nur beitragende Fiskalsteuern, übrige Einnahmen
- * als ein Restknoten «Übrige Einnahmen».
+ * als eine einzige Einnahme «Übrige Einnahmen».
  *
  * Datenschema v2 (`data/budget.js`): `income`/`expenses` sind Bäume;
  * `earmarks[]` trägt anchor, base, baseValue, amount, binding, rule, purpose,
  * purposeLabel, expenseGroup, expenseChild, note, source(+Url), legal(+Url).
  *
- * Einnahme-Knoten der Übersicht sind die Steuerarten der Fiskaleinnahmen
- * (Band-Anker, ADR-0002) plus jede übrige Einnahmengruppe als ein Knoten.
+ * Einnahmen der Übersicht sind die Steuerarten der Fiskaleinnahmen
+ * (Bänder, ADR-0002) plus jede übrige Einnahmengruppe als eine Einnahme.
  *
  * @typedef {Object} ModelNode
  * @property {string} id stabile Kanten-Referenz
@@ -32,25 +32,27 @@
  * @property {number} value Mio. CHF
  * @property {"pool"|"band"|"focus"|"hidden"} kind
  * @property {Object} [band] Band-Objekt bei kind "band"
- * @property {Object} [label] Band-Label bei kind "band" (eine Pille je Fluss)
+ * @property {Object} [label] Band-Bezeichnung bei kind "band" (eine Bezeichnung je Band)
  *
  * @typedef {Object} ModelBand
- * @property {string} anchor Einnahme-Knoten (Regel-Anker)
+ * @property {string} anchor Einnahme, von der das Band abzweigt (Feldname)
  * @property {string} target Ausgaben-Ziel (Aufgabengebiet oder Sonderrechnung)
  * @property {string} child Ausgaben-Ziel (Unterebene oder Sonderrechnung)
  * @property {"budget"|"sonderrechnung"} zielArt Zielart
  * @property {string} purpose Zweck
- * @property {string} purposeLabel Label des Zwecks
+ * @property {string} purposeLabel Bezeichnung des Zwecks
  * @property {string} binding Bindungsart
  * @property {number} amount Summe der Regeln (Mio. CHF)
  * @property {Array<Object>} rules die kuratierten Regeln (mit source/legal)
  *
  * @typedef {Object} ModelLabel
- * @property {"income"|"expense"|"band"|"residual"|"focus"|"summary"} kind
+ * @property {"income"|"expense"|"band"|"residual"|"focus"|"summary"|"sonderrechnung"} kind
  * @property {string} name
  * @property {number} value
  * @property {string} amount formatierter Betrag
  * @property {"left"|"center"|"right"} side
+ * @property {boolean} [merged] vollgebundene Einnahme mit Band in einer Bezeichnung
+ * @property {Object} [band] Band der zusammengefassten Bezeichnung (Tooltip)
  */
 
 import { amount, percent, round1 } from "./format.js";
@@ -69,7 +71,7 @@ const SONDER_PREFIX = "sonder:";
 const FOCUS_PREFIX = "focus:";
 const RESIDUAL_ID = INCOME_PREFIX + RESIDUAL_INCOME;
 const FLOW_EPSILON = 0.05;
-const SONDERRECHNUNG_NOTE = "Sonderrechnung, ausserhalb der Bundesrechnung";
+const SONDERRECHNUNG_NOTE = "Sonderrechnung, nicht im Ausgaben-Total enthalten";
 
 /**
  * @param {Record<string, any> | null | undefined} node
@@ -119,8 +121,8 @@ function makeLabel(kind, name, value, side, extra) {
 }
 
 /**
- * Einnahme-Knoten der Übersicht: Steuerarten der Fiskaleinnahmen (Band-Anker)
- * plus jede übrige Gruppe als ein Knoten.
+ * Einnahmen der Übersicht: Steuerarten der Fiskaleinnahmen (Bänder)
+ * plus jede übrige Gruppe als eine Einnahme.
  * @param {Record<string, any>} budget
  * @returns {Array<Record<string, any>>}
  */
@@ -152,8 +154,9 @@ function incomeNodes(budget) {
 }
 
 /**
- * Bänder je Regel: Anker → Ausgaben-Ziel, gruppiert nach Anker/Zweck/Ziel.
- * Sonderrechnungs-Bänder zählen nur zu ihrem Zielknoten, nie zu `byExpense`.
+ * Bänder je Regel: Einnahme, von der sie abzweigen → Ausgaben-Ziel, gruppiert
+ * nach Einnahme/Zweck/Ziel. Sonderrechnungs-Bänder zählen nur zu ihrer
+ * Sonderrechnung, nie zu `byExpense`.
  * @param {Record<string, any>} budget
  * @returns {{bands: Array<Record<string, any>>, outBySource: Record<string, number>, byExpense: Record<string, {value: number, band: number}>, sonderByTarget: Record<string, number>, total: number}}
  */
@@ -211,8 +214,80 @@ export function computeBands(budget) {
 }
 
 /**
+ * Bänder je Einnahme.
+ * @param {Array<Record<string, any>>} bands
+ * @returns {Map<string, Array<Record<string, any>>>}
+ */
+function bandsByAnchor(bands) {
+  const map = new Map();
+  for (const band of bands) {
+    if (!map.has(band.anchor)) map.set(band.anchor, []);
+    map.get(band.anchor).push(band);
+  }
+  return map;
+}
+
+/**
+ * Zweck-Kurzform ohne den eingeklammerten Einnahmen-Zusatz, z. B.
+ * «AHV (Spielbankenabgabe)» → «AHV».
+ * @param {string} purposeLabel
+ * @returns {string}
+ */
+function purposeShort(purposeLabel) {
+  return String(purposeLabel || "")
+    .replace(/\s*\([^()]*\)\s*$/, "")
+    .trim();
+}
+
+/**
+ * FR-003-Ausnahme: vollgebundene Einnahme als eine bernsteinfarbene Bezeichnung.
+ * Text: `<Einnahme> (<Zweck-Kurzform>)`.
+ * @param {Record<string, any>} node Einnahme
+ * @param {Record<string, any>} band einziges Band dieser Einnahme
+ * @returns {Record<string, any>}
+ */
+function mergedIncomeLabel(node, band) {
+  const short = purposeShort(band.purposeLabel);
+  const name = short ? `${node.name} (${short})` : node.name;
+  return makeLabel("income", name, node.value, "left", { id: node.id, merged: true, band });
+}
+
+/**
+ * Fliesst der gesamte Wert der Einnahme in genau dieses eine Band?
+ * @param {Record<string, any>} node
+ * @param {Array<Record<string, any>>} ownBands
+ * @param {number} outBySource
+ * @returns {boolean}
+ */
+function isFullyBound(node, ownBands, outBySource) {
+  return (
+    ownBands.length === 1 &&
+    Math.abs(round1((outBySource || 0) - node.value)) <= FLOW_EPSILON
+  );
+}
+
+/**
+ * Bezeichnung einer Einnahme: Einnahme plus Band, wenn ihr gesamter Wert in
+ * genau ein Band fliesst, sonst die reine Einnahmen-Bezeichnung.
+ * @param {Record<string, any>} node
+ * @param {Map<string, Array<Record<string, any>>>} byAnchor
+ * @param {Record<string, number>} outBySource
+ * @returns {{label: Record<string, any>, band: Record<string, any> | null}}
+ */
+function incomeBandLabel(node, byAnchor, outBySource) {
+  const ownBands = byAnchor.get(node.name) || [];
+  if (isFullyBound(node, ownBands, outBySource[node.name])) {
+    return { label: mergedIncomeLabel(node, ownBands[0]), band: ownBands[0] };
+  }
+  return {
+    label: makeLabel("income", node.name, node.value, "left", { id: node.id }),
+    band: null,
+  };
+}
+
+/**
  * Band-Gruppen je Ziel (Aufgabengebiet) als Auswertungs-/Teststruktur. Das
- * Label-Overlay platziert seit FR-003 je Band-Fluss eine eigene Pille und
+ * Bezeichnungs-Overlay platziert seit FR-003 je Band eine eigene Bezeichnung und
  * nutzt diese Gruppierung nicht mehr; Tooltips lesen `label.rules` bzw.
  * `model.bands` direkt.
  * @param {Array<Record<string, any>>} bands
@@ -240,7 +315,7 @@ function groupBands(bands) {
 }
 
 /**
- * Band-Label je Band-Fluss (FR-003; Übersicht und Ausgaben-Fokus teilen den
+ * Band-Bezeichnung je Band (FR-003; Übersicht und Ausgaben-Fokus teilen den
  * Aufbau).
  * @param {Record<string, any>} band
  * @param {string} target Anzeige-Ziel im Tooltip
@@ -310,6 +385,13 @@ function balanceBund(nodes, edges) {
 export function buildOverview(budget) {
   const { bands, outBySource, byExpense, sonderByTarget } = computeBands(budget);
   const notes = sonderNotes(budget);
+  const byAnchor = bandsByAnchor(bands);
+  const mergedBands = new Set();
+  const sonderBandCount = {};
+  for (const band of bands) {
+    if (band.zielArt !== "sonderrechnung") continue;
+    sonderBandCount[band.target] = (sonderBandCount[band.target] || 0) + 1;
+  }
   const nodes = [];
   const edges = [];
   const labels = [];
@@ -322,7 +404,9 @@ export function buildOverview(budget) {
       edges.push({ source: node.id, target: BUND_ID, value: toBund, kind: "pool" });
       bundValue = add(bundValue, toBund);
     }
-    labels.push(makeLabel("income", node.name, node.value, "left", { id: node.id }));
+    const info = incomeBandLabel(node, byAnchor, outBySource);
+    labels.push(info.label);
+    if (info.band) mergedBands.add(info.band);
   }
 
   // FR-005: der Bund führt nur die nicht zweckgebundenen Flüsse; seine Höhe
@@ -351,19 +435,26 @@ export function buildOverview(budget) {
   }
 
   for (const [name, value] of Object.entries(sonderByTarget)) {
+    const id = nodeId(SONDER_PREFIX, name);
     nodes.push({
-      id: nodeId(SONDER_PREFIX, name),
+      id,
       name,
       value,
       kind: "sonderrechnung",
       side: "expense",
       note: notes.get(name) || SONDERRECHNUNG_NOTE,
     });
+    // FR-003: Sonderrechnungen werden rechts beschriftet.
+    labels.push(makeLabel("sonderrechnung", name, value, "right", { id }));
   }
 
   for (const band of bands) {
     const sonder = band.zielArt === "sonderrechnung";
-    const label = bandLabel(band, band.target);
+    // Keine Band-Bezeichnung bei vollgebundener Einnahme (merged) oder bei einer
+    // Sonderrechnung, die nur dieses eine Band empfängt (rechts beschriftet).
+    const skip =
+      mergedBands.has(band) || (sonder && sonderBandCount[band.target] === 1);
+    const label = skip ? null : bandLabel(band, band.target);
     edges.push({
       source: nodeId(INCOME_PREFIX, band.anchor),
       target: nodeId(sonder ? SONDER_PREFIX : EXPENSE_PREFIX, band.target),
@@ -372,9 +463,7 @@ export function buildOverview(budget) {
       band,
       label,
     });
-    // Band-Label links, eine Pille je Band-Fluss (FR-003); der
-    // Sonderrechnungs-Zielknoten selbst bleibt unbeschriftet.
-    labels.push(label);
+    if (label) labels.push(label);
   }
 
   const hiddenRest = balanceBund(nodes, edges);
@@ -399,7 +488,7 @@ export function buildOverview(budget) {
 
 /**
  * Ausgaben-Fokus (FR-008): nur Fiskalsteuern mit Beitrag zum Aufgabengebiet,
- * übrige Einnahmen als ein Restknoten, unsichtbarer Restausgleich (FR-007).
+ * übrige Einnahmen als eine einzige Einnahme, unsichtbarer Restausgleich (FR-007).
  * @param {Record<string, any>} budget
  * @param {string} name Aufgabengebiet
  * @returns {Record<string, any>}
@@ -437,6 +526,8 @@ export function buildExpenseFocus(budget, name) {
     outBySource[band.anchor] = add(outBySource[band.anchor], band.amount);
     childBands[band.child] = add(childBands[band.child], band.amount);
   }
+  const byAnchor = bandsByAnchor(focusBands);
+  const mergedBands = new Set();
 
   const nodes = [];
   const edges = [];
@@ -451,7 +542,9 @@ export function buildExpenseFocus(budget, name) {
       edges.push({ source: id, target: BUND_ID, value: toBund, kind: "pool" });
       bundIn = add(bundIn, toBund);
     }
-    labels.push(makeLabel("income", tax.name, tax.value, "left", { id }));
+    const info = incomeBandLabel({ id, name: tax.name, value: tax.value }, byAnchor, outBySource);
+    labels.push(info.label);
+    if (info.band) mergedBands.add(info.band);
   }
 
   const residual = round1(budget.totals.income - sumBy(relevant));
@@ -487,7 +580,7 @@ export function buildExpenseFocus(budget, name) {
   }
 
   for (const band of focusBands) {
-    const label = bandLabel(band, band.child);
+    const label = mergedBands.has(band) ? null : bandLabel(band, band.child);
     edges.push({
       source: nodeId(INCOME_PREFIX, band.anchor),
       target: nodeId(EXPENSE_PREFIX, band.child),
@@ -496,7 +589,7 @@ export function buildExpenseFocus(budget, name) {
       band,
       label,
     });
-    labels.push(label);
+    if (label) labels.push(label);
   }
 
   const focusPool = round1(group.value - sumBy(children, (child) => childBands[child.name] || 0));
@@ -548,7 +641,7 @@ export function buildExpenseFocus(budget, name) {
  * Einnahmen-Fokus (FR-007): Unterebene links, Fokus-Knoten Mitte,
  * rechnerischer Ausgaben-Ausschnitt rechts.
  * @param {Record<string, any>} budget
- * @param {string} name Einnahme-Knoten
+ * @param {string} name Einnahme
  * @returns {Record<string, any>}
  */
 export function buildIncomeFocus(budget, name) {

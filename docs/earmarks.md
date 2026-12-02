@@ -8,11 +8,11 @@ Quellen: [SPEZ](https://www.efv.admin.ch/dam/de/sd-web/yr-cd3WxLQn1/SPEZ%20F_DE.
 Zwei Zielarten: **budget** = Bandziel ist ein Konto der Bundesrechnung («Gruppe › Kind»
 im Ausgabenbaum, Bandsumme je Kind ≤ Kindwert); **sonderrechnung** = Bandziel ist
 eine Sonderrechnung ausserhalb der Bundesrechnung und damit nicht Teil der
-Ausgaben von 87'569.9. Der Build prüft zusätzlich je Einnahme-Anker, dass die
-Summe seiner Bänder den Ankerwert nicht übersteigt; beide Pforten nutzen die
-FR-011-Toleranz max(1 Mio. CHF, 0,1 %).
+Ausgaben von 87'569.9. Der Build prüft zusätzlich je Einnahme, von der Bänder
+abzweigen, dass die Summe dieser Bänder den Wert dieser Einnahme nicht
+übersteigt; beide Pforten nutzen die FR-011-Toleranz max(1 Mio. CHF, 0,1 %).
 
-| # | Einnahme → Ziel | 2025 | Zielart | Zielknoten | Rechtsgrund | Quelle |
+| # | Einnahme → Ziel | 2025 | Zielart | Ziel | Rechtsgrund | Quelle |
 |---|---|---|---|---|---|---|
 | 1 | Tabaksteuer → AHV/IV | 1'932 | budget | Soziale Wohlfahrt › Altersversicherung | BV 112/5 | SPEZ |
 | 2 | Netzzuschlag → Netzzuschlagsfonds | 1'228 | sonderrechnung | Netzzuschlagsfonds | EnG Art. 35, 37 | SPEZ |
@@ -36,9 +36,10 @@ FR-011-Toleranz max(1 Mio. CHF, 0,1 %).
 | 20 | Mineralölsteuer → NAF (Zuschlag) | 1'672 | sonderrechnung | NAF | BV 86/3; MinVG | SPEZ |
 
 Total 20 Bänder = 19 recherchierte Regeln + Aufteilung der Mineralölsteuer
-(1'264 SFSV + 1'672 NAF-Zuschlag = 2'936). Sonderrechnungs-Ziele sind eigene
-rechte Zielknoten (Name + «Sonderrechnung, ausserhalb der Bundesrechnung» im
-Tooltip), unbeschriftet und nicht Teil der Ausgaben von 87'569.9.
+(1'264 SFSV + 1'672 NAF-Zuschlag = 2'936). Die fünf Sonderrechnungs-Ziele
+heissen Sonderrechnungen: rechts mit Name und Betrag bezeichnet; der Tooltip
+vermerkt «Sonderrechnung, nicht im Ausgaben-Total enthalten»; sie sind nicht
+Teil der Ausgaben von 87'569.9.
 
 ## Kleine Zweckbindungen (< 100 Mio.) – Fussnote im Diagramm, keine Bänder
 
@@ -46,7 +47,7 @@ Mineralölsteuer Fluganteil → Luftfahrt-Spezialfinanzierungen 46; Abwasserabga
 
 ## Off-budget (kein Band, Vermerk)
 
-Serafe (Radio-/Fernsehabgabe) 1'467 ist zweckgebunden, wird aber über Bilanzkonten **ausserhalb** der Erfolgsrechnung verbucht und ist nicht Teil der 87'829 — keine Band in der Finanzierungssicht; Hinweistext im Diagramm.
+Serafe (Radio-/Fernsehabgabe) 1'467 ist zweckgebunden, wird aber über Bilanzkonten **ausserhalb** der Erfolgsrechnung verbucht und ist nicht Teil der 87'829 — kein Band in der Finanzierungssicht; Hinweistext im Diagramm.
 
 ## Doppelzähl-Regeln (nie als eigene Einnahme verwenden)
 

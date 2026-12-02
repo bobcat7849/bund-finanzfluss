@@ -16,7 +16,7 @@ import { createLabels } from "./labels.js";
 import { buildModel } from "./model.js";
 import { STRINGS } from "./strings.js";
 
-/** Einnahme-Anker der MWST-Zweckbindungen (FR-012). */
+/** Einnahme der MWST-Zweckbindungen (FR-012). */
 export const MWST_ANCHOR = "Mehrwertsteuer";
 
 /**

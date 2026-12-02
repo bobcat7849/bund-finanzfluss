@@ -12,7 +12,9 @@ import {
   LABEL_STEP,
   bandAnchors,
   bandLabelTooltip,
+  labelClassName,
   labelText,
+  mergedLabelTooltip,
   nodeTooltipData,
   rightLabelStyle,
   stackLabels,
@@ -178,7 +180,7 @@ test("FR-003 (FR-012c) je Band-Fluss ein Label, eigene Kante trotz gleicher Quel
   };
 
   const anchors = bandAnchors(model, layout);
-  assert.equal(anchors.length, 2, "eine Pille je Band statt je Ziel");
+  assert.equal(anchors.length, 2, "eine Bezeichnung je Band statt je Ziel");
   assert.deepEqual(
     anchors.map((entry) => entry.label.name),
     ["Nationalstrassen (Automobilsteuer)", "Nationalstrassen (Nationalstrassenabgabe)"],
@@ -192,7 +194,7 @@ test("FR-003 (FR-012c) je Band-Fluss ein Label, eigene Kante trotz gleicher Quel
   // ECharts-5.5.1-Identität über die Roh-Linkdaten (Graph.edgeData): die
   // Raw-Item-Reihenfolge widerspricht hier den dataIndex-Werten. Nur der
   // edgeData-Zweig ordnet die Bänder richtig zu; der Index-Rückfall würde
-  // die Anker vertauschen.
+  // die Bezüge vertauschen.
   const swapped = {
     ...layout,
     edges: [
@@ -225,7 +227,7 @@ test("FR-003 rechte Ausgaben-Pills: linksbündig an der rechten Knotenkante, im 
   assert.equal(anchored.left, 780 + 14 + 6);
   assert.equal(anchored.textAlign, "left");
 
-  // Breite Pille am 230-px-Limit läuft nicht über den Wrapper-Rand.
+  // Breite Bezeichnung am 230-px-Limit läuft nicht über den Wrapper-Rand.
   const clamped = rightLabelStyle({
     nodeX: 800,
     nodeWidth: 14,
@@ -246,7 +248,7 @@ test("FR-004 Tooltip-Daten: Anteil, gebundene Regeln und Sonderrechnungs-Hinweis
         id: "sonder:BIF",
         name: "BIF",
         kind: "sonderrechnung",
-        note: "Sonderrechnung, ausserhalb der Bundesrechnung",
+        note: "Sonderrechnung, nicht im Ausgaben-Total enthalten",
       },
     ],
     labels: [bandLabel({ target: "BIF", name: "Bahninfrastruktur" })],
@@ -277,7 +279,100 @@ test("FR-004 Tooltip-Daten: Anteil, gebundene Regeln und Sonderrechnungs-Hinweis
 
   const band = model.labels.find((label) => label.kind === "band");
   const tooltip = bandLabelTooltip(model, band);
-  assert.match(tooltip, /Sonderrechnung, ausserhalb der Bundesrechnung/);
+  assert.match(tooltip, /Sonderrechnung, nicht im Ausgaben-Total enthalten/);
   assert.match(tooltip, /Quelle/);
   assert.match(tooltip, /Rechtsgrund/);
+});
+
+test("FR-003/FR-004 Bezeichnungs-Klassen: merged bernstein, Sonderrechnung gedämpft", () => {
+  assert.equal(labelClassName({ kind: "income", merged: true }), "label label--band");
+  assert.equal(
+    labelClassName({ kind: "sonderrechnung", side: "right" }),
+    "label label--right label--sonder",
+  );
+  assert.equal(labelClassName({ kind: "expense", side: "right" }), "label label--right");
+  assert.equal(labelClassName({ kind: "band", side: "left" }), "label label--band");
+  assert.equal(labelClassName({ kind: "income", side: "left" }), "label label--income");
+  assert.equal(labelClassName({ kind: "focus", side: "center" }), "label label--center");
+  assert.equal(labelClassName(null), "label");
+});
+
+test("FR-004 kombinierte Bezeichnung: Einnahmen-Tooltip plus Band-Regeln", () => {
+  const band = {
+    anchor: "Spielbankenabgabe",
+    target: "Soziale Wohlfahrt",
+    zielArt: "budget",
+    binding: "Zweckbindung",
+    purposeLabel: "AHV (Spielbankenabgabe)",
+    amount: 10,
+    rules: [rule({ anchor: "Spielbankenabgabe", purposeLabel: "AHV (Spielbankenabgabe)" })],
+  };
+  const model = {
+    totals: { income: 100, expenses: 90 },
+    nodes: [
+      {
+        id: "income:Spielbankenabgabe",
+        name: "Spielbankenabgabe",
+        kind: "income",
+        value: 10,
+      },
+    ],
+    bands: [band],
+  };
+  const label = {
+    kind: "income",
+    id: "income:Spielbankenabgabe",
+    name: "Spielbankenabgabe (AHV)",
+    amount: "10.0 Mio.",
+    value: 10,
+    side: "left",
+    merged: true,
+    band,
+  };
+
+  const html = mergedLabelTooltip(model, label);
+  assert.match(html, /Spielbankenabgabe/);
+  assert.match(html, /10\.0 % der Einnahmen/);
+  assert.match(html, /Zweckbindung: AHV \(Spielbankenabgabe\)/);
+  assert.match(html, /100 % der Tabaksteuer an die AHV\/IV/);
+  assert.match(html, /Quelle/);
+  assert.match(html, /Rechtsgrund/);
+});
+
+test("FR-004 Sonderrechnungs-Tooltip: Name, Betrag, Vermerk, Band-Regeln, kein Anteil", () => {
+  const model = {
+    totals: { income: 100, expenses: 90 },
+    bands: [
+      {
+        anchor: "Übrige Verbrauchssteuern",
+        target: "BIF",
+        zielArt: "sonderrechnung",
+        binding: "Zweckbindung",
+        purposeLabel: "Bahninfrastruktur (Testband)",
+        amount: 10,
+        rules: [rule({ purposeLabel: "Bahninfrastruktur (Testband)" })],
+      },
+    ],
+    nodes: [
+      {
+        id: "sonder:BIF",
+        name: "BIF",
+        kind: "sonderrechnung",
+        value: 10,
+        note: "Sonderrechnung, nicht im Ausgaben-Total enthalten",
+      },
+    ],
+  };
+  const node = model.nodes[0];
+
+  const data = nodeTooltipData(model, node);
+  assert.equal(data.total, undefined);
+  const html = nodeTooltip(data);
+  assert.match(html, /BIF/);
+  assert.match(html, /10\.0 Mio\. CHF/);
+  assert.match(html, /Sonderrechnung, nicht im Ausgaben-Total enthalten/);
+  assert.match(html, /Zweckbindung: Bahninfrastruktur/);
+  assert.match(html, /Quelle/);
+  assert.match(html, /Rechtsgrund/);
+  assert.ok(!html.includes("der Einnahmen"), "kein Anteil am Seiten-Total");
 });

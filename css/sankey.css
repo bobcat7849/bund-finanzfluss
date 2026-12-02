@@ -6,9 +6,8 @@
   position: relative;
   display: flex;
   flex: 1 1 auto;
-  /* Bewusst hoch: die Band-Etiketten brauchen ein 14-px-Raster über die ganze
-     Einnahmen-Spalte, und die Pillen-Gruppen der untersten Knoten brauchen
-     ~42 px Pitch (28 px Gruppe + 14 px Abstand) — die Seite scrollt dafür. */
+  /* Bewusst hoch: die je-Band-Pillen (bis 18 Stück) brauchen ein 14-px-Raster
+     über die ganze Einnahmen-Spalte — die Seite scrollt dafür. */
   min-height: 1000px;
 }
 
@@ -55,8 +54,7 @@
   cursor: default;
 }
 
-.label__main,
-.label__sub {
+.label__main {
   display: block;
   overflow: hidden;
   white-space: nowrap;

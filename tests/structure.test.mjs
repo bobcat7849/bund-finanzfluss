@@ -10,6 +10,7 @@ import assert from "node:assert/strict";
 import { existsSync, readFileSync } from "node:fs";
 
 import { boot, readBudget } from "../js/main.js";
+import { nodeTooltipData } from "../js/labels.js";
 import { nodeTooltip } from "../js/tooltips.js";
 
 function read(path) {
@@ -127,7 +128,16 @@ test("FR-004 Anteils-Wortlaut je Seitenart — Bund behauptet nie «der Einnahme
   const expense = nodeTooltip({ name: "Verkehr", kind: "expense", value: 40, total: 100 });
   assert.match(expense, /40\.0 % der Ausgaben/);
 
-  const bund = nodeTooltip({ name: "Bund", kind: "bund", value: 87829.2, total: 87829.2 });
-  assert.match(bund, /100\.0 % des Bundeshaushalts/);
+  // Bund: Anteil bezieht sich auf die sichtbare Pool-Höhe, die Kopfzeile
+  // darunter nennt weiterhin die echten Einnahmen/Ausgaben/Zweckbindungen.
+  const bundData = nodeTooltipData(
+    { totals: { income: 100, expenses: 90 }, bands: [{ amount: 20 }, { amount: 10 }] },
+    { name: "Bund", kind: "bund", value: 70 },
+  );
+  const bund = nodeTooltip(bundData);
+  assert.match(bund, /70\.0 % des Bundeshaushalts/);
+  assert.match(bund, /Einnahmen 100\.0 Mio\. CHF/);
+  assert.match(bund, /Ausgaben 90\.0 Mio\. CHF/);
+  assert.match(bund, /davon zweckgebunden 30\.0 Mio\. CHF/);
   assert.ok(!bund.includes("der Einnahmen"));
 });

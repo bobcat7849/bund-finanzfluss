@@ -182,6 +182,8 @@ test("TC-4.1 (FR-005) Band-Abzug ohne Doppelzählung", () => {
     else assert.equal(outgoing, node.value, node.name);
   }
   assert.equal(outflow.get("bund"), 85);
+  // FR-005: Bund-Höhe ist die Summe der nicht zweckgebundenen Pool-Flüsse.
+  assert.equal(model.nodes.find((node) => node.kind === "bund").value, 85);
 
   // Pool-Flüsse + Bänder = Knotenwert (keine Doppelzählung).
   for (const node of model.nodes.filter((item) => item.kind === "income")) {
@@ -280,7 +282,7 @@ test("TC-4.4 (FR-007) Einnahmen-Fokus", () => {
   );
 });
 
-test("TC-4.5 (FR-005) Band-Labels pro Ziel / Tooltip-Daten", () => {
+test("TC-4.5 (FR-005) Band-Gruppen als Auswertungsstruktur und Tooltip-Daten", () => {
   const model = buildModel(budgetFixture());
   assert.equal(model.outBySource.Mehrwertsteuer, 5);
   assert.equal(model.outBySource.Tabaksteuer, 10);
@@ -296,6 +298,91 @@ test("TC-4.5 (FR-005) Band-Labels pro Ziel / Tooltip-Daten", () => {
     assert.match(item.rules[0].source, /^EFV/);
     assert.ok(item.rules[0].legal.length > 0);
   }
+});
+
+/** Mini-Budget mit zwei Bändern von derselben Quelle zum selben Ziel. */
+function budgetWithParallelBands() {
+  return {
+    meta: { year: 2025, label: "Staatsrechnung 2025", unit: "Mio. CHF" },
+    totals: { income: 100, expenses: 100, saldo: 0 },
+    income: {
+      name: "Einnahmen",
+      total: 100,
+      children: [
+        {
+          name: "Fiskaleinnahmen",
+          value: 20,
+          children: [{ name: "Verkehrsabgaben", value: 20 }],
+        },
+        { name: "Übrige Einnahmen", value: 80, children: [] },
+      ],
+    },
+    expenses: {
+      name: "Ausgaben",
+      total: 100,
+      children: [
+        {
+          name: "Verkehr",
+          value: 40,
+          children: [{ name: "Strassenverkehr", value: 40 }],
+        },
+        {
+          name: "Soziale Wohlfahrt",
+          value: 60,
+          children: [{ name: "Altersversicherung", value: 60 }],
+        },
+      ],
+    },
+    earmarks: [
+      rule({
+        anchor: "Verkehrsabgaben",
+        base: "Verkehrsabgaben",
+        baseValue: 20,
+        amount: 7,
+        rule: "Automobilsteuer an die Nationalstrassen",
+        purpose: "Automobilsteuer",
+        purposeLabel: "Nationalstrassen (Automobilsteuer)",
+        expenseGroup: "Verkehr",
+        expenseChild: "Strassenverkehr",
+      }),
+      rule({
+        anchor: "Verkehrsabgaben",
+        base: "Verkehrsabgaben",
+        baseValue: 20,
+        amount: 8,
+        rule: "Nationalstrassenabgabe an die Nationalstrassen",
+        purpose: "Nationalstrassenabgabe",
+        purposeLabel: "Nationalstrassen (Nationalstrassenabgabe)",
+        binding: "Kantonsanteil",
+        expenseGroup: "Verkehr",
+        expenseChild: "Strassenverkehr",
+      }),
+    ],
+    earmarksTotal: 15,
+  };
+}
+
+test("FR-003/FR-012c je Band-Fluss ein Label, auch bei gleicher Quelle und gleichem Ziel", () => {
+  const model = buildModel(budgetWithParallelBands());
+  const bandLabels = model.labels.filter((label) => label.kind === "band");
+  const bandEdges = model.edges.filter((edge) => edge.kind === "band");
+
+  assert.equal(bandLabels.length, 2, "eine Pille je Band statt je Ziel");
+  assert.equal(bandEdges.length, 2);
+  assert.equal(bandLabels[0].name, "Nationalstrassen (Automobilsteuer)");
+  assert.equal(bandLabels[1].name, "Nationalstrassen (Nationalstrassenabgabe)");
+  assert.equal(bandLabels[0].value, 7);
+  assert.equal(bandLabels[1].value, 8);
+
+  // Jede Kante trägt ihr eigenes Label; die Quelle-Ziel-Paare sind identisch.
+  for (const edge of bandEdges) {
+    assert.equal(edge.source, "income:Verkehrsabgaben");
+    assert.equal(edge.target, "expense:Verkehr");
+    assert.equal(edge.label, bandLabels[bandEdges.indexOf(edge)]);
+  }
+
+  // FR-005: Bund-Höhe = Poolsumme (20 − 15 Verkehrsabgaben + 80 übrige).
+  assert.equal(model.nodes.find((node) => node.kind === "bund").value, 85);
 });
 
 test("P1 (FR-005) Sonderrechnungs-Band: eigener rechter Zielknoten, kein Doppelzählen", () => {
@@ -329,6 +416,8 @@ test("P1 (FR-005) Sonderrechnungs-Band: eigener rechter Zielknoten, kein Doppelz
   assert.equal(inflow.get("sonder:BIF"), 5);
   assert.equal(outflow.get("sonder:BIF") || 0, 0);
   assert.equal(inflow.get("bund"), outflow.get("bund"));
+  // FR-005: Poolsumme ohne die Sonderrechnungs-Bänder (100 − 20 = 80).
+  assert.equal(model.nodes.find((node) => node.kind === "bund").value, 80);
   for (const edge of model.edges) assert.ok(edge.value >= 0, edge.kind);
 
   const rest = model.edges.find((edge) => edge.kind === "hidden");

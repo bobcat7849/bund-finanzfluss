@@ -1,6 +1,6 @@
 /**
  * Tests der Label-Schicht (#6 / [#1.5]) — FR-003, FR-004, NFR-005, C-005.
- * Testdesign: QA-Kommentar auf Issue #6 (TC-6.1, TC-6.2, Gruppierung,
+ * Testdesign: QA-Kommentar auf Issue #6 (TC-6.1, TC-6.2, je-Band-Labels,
  * Tooltip-Daten). Reine Helfer laufen hier ohne DOM und ohne Dependencies;
  * Platzierung, Überlappung und Hover laufen headless
  * (tests/acceptance/labels.test.mjs).
@@ -10,10 +10,11 @@ import assert from "node:assert/strict";
 
 import {
   LABEL_STEP,
-  bandLabelGroups,
-  groupTooltip,
+  bandAnchors,
+  bandLabelTooltip,
   labelText,
   nodeTooltipData,
+  rightLabelStyle,
   stackLabels,
 } from "./labels.js";
 import { bandTooltip, esc, nodeTooltip } from "./tooltips.js";
@@ -125,46 +126,114 @@ test("TC-6.2 (NFR-005) Anti-Kollision: Mindestabstand, Sortierung, Flächengrenz
   assert.ok(bottom.every((entry) => entry.y >= 6 && entry.y <= 100));
 });
 
-test("FR-003 Band-Labels pro Ziel gruppiert, am Hauptband verankert", () => {
+test("FR-003 (FR-012c) je Band-Fluss ein Label, eigene Kante trotz gleicher Quelle und gleichem Ziel", () => {
+  const auto = bandLabel({
+    target: "Verkehr",
+    name: "Nationalstrassen (Automobilsteuer)",
+    value: 7,
+    amount: "7.0 Mio.",
+  });
+  const naf = bandLabel({
+    target: "Verkehr",
+    name: "Nationalstrassen (Nationalstrassenabgabe)",
+    value: 8,
+    amount: "8.0 Mio.",
+    binding: "Kantonsanteil",
+  });
+  const bandAuto = { purpose: "Automobilsteuer", purposeLabel: auto.name };
+  const bandNaf = { purpose: "Nationalstrassenabgabe", purposeLabel: naf.name };
   const model = {
     mode: "overview",
-    labels: [
-      bandLabel({ target: "Altersversicherung", value: 10 }),
-      bandLabel({
-        target: "Altersversicherung",
-        value: 25,
-        binding: "Kantonsanteil",
-        name: "Kantone",
-        rules: [rule({ binding: "Kantonsanteil" })],
-      }),
-      bandLabel({ target: "Krankenversicherung", value: 5, name: "KV" }),
-    ],
+    labels: [auto, naf],
     edges: [
       {
-        source: "income:Tabaksteuer",
-        target: "expense:Soziale Wohlfahrt",
-        value: 10,
+        source: "income:Verkehrsabgaben",
+        target: "expense:Verkehr",
+        value: 7,
         kind: "band",
-        band: { target: "Altersversicherung", child: "Altersversicherung" },
+        band: bandAuto,
+        label: auto,
       },
       {
-        source: "income:Mehrwertsteuer",
-        target: "expense:Soziale Wohlfahrt",
-        value: 25,
+        source: "income:Verkehrsabgaben",
+        target: "expense:Verkehr",
+        value: 8,
         kind: "band",
-        band: { target: "Altersversicherung", child: "Altersversicherung" },
+        band: bandNaf,
+        label: naf,
       },
     ],
   };
+  const graphEdges = [
+    { dataIndex: 0, getLayout: () => ({ sy: 10, dy: 10 }) },
+    { dataIndex: 1, getLayout: () => ({ sy: 100, dy: 10 }) },
+  ];
+  const layout = {
+    info: { x: 40, y: 5 },
+    nodes: new Map([
+      ["income:Verkehrsabgaben", { center: 105, layout: { y: 0, dy: 200 } }],
+    ]),
+    edges: graphEdges,
+    edgeData: null,
+  };
 
-  const groups = bandLabelGroups(model);
-  assert.equal(groups.length, 2);
-  const ahv = groups.find((group) => group.target === "Altersversicherung");
-  assert.equal(ahv.amount, 35);
-  assert.equal(ahv.labels.length, 2);
-  assert.equal(ahv.mainValue, 25, "Hauptband ist das grösste Band");
-  assert.equal(ahv.main.source, "income:Mehrwertsteuer");
-  assert.equal(ahv.binding, "Zweckbindung, Kantonsanteil");
+  const anchors = bandAnchors(model, layout);
+  assert.equal(anchors.length, 2, "eine Pille je Band statt je Ziel");
+  assert.deepEqual(
+    anchors.map((entry) => entry.label.name),
+    ["Nationalstrassen (Automobilsteuer)", "Nationalstrassen (Nationalstrassenabgabe)"],
+  );
+  // Jede Kante trägt ihr eigenes Label; gleiche Quelle/Ziel bleiben getrennt.
+  assert.equal(anchors[0].edge.band, bandAuto);
+  assert.equal(anchors[1].edge.band, bandNaf);
+  assert.equal(anchors[0].y, 5 + 0 + 10 + 10 / 2);
+  assert.equal(anchors[1].y, 5 + 0 + 100 + 10 / 2);
+
+  // ECharts-5.5.1-Identität über die Roh-Linkdaten (Graph.edgeData): die
+  // Raw-Item-Reihenfolge widerspricht hier den dataIndex-Werten. Nur der
+  // edgeData-Zweig ordnet die Bänder richtig zu; der Index-Rückfall würde
+  // die Anker vertauschen.
+  const swapped = {
+    ...layout,
+    edges: [
+      { dataIndex: 1, getLayout: () => ({ sy: 100, dy: 10 }) },
+      { dataIndex: 0, getLayout: () => ({ sy: 10, dy: 10 }) },
+    ],
+    edgeData: {
+      getRawDataItem(index) {
+        return index === 1 ? { band: bandAuto } : { band: bandNaf };
+      },
+    },
+  };
+  const byBand = bandAnchors(model, swapped);
+  assert.equal(byBand[0].y, 5 + 0 + 100 + 10 / 2);
+  assert.equal(byBand[1].y, 5 + 0 + 10 + 10 / 2);
+
+  // Text ist der Zweck des Bandes, nicht der Zielname.
+  assert.match(labelText(auto), /^Nationalstrassen \(Automob/);
+  assert.ok(!labelText(auto).startsWith("Verkehr"));
+  assert.equal(labelText({ name: "AHV (MWST)", amount: "4.7 Mrd." }), "AHV (MWST) 4.7 Mrd.");
+});
+
+test("FR-003 rechte Ausgaben-Pills: linksbündig an der rechten Knotenkante, im Wrapper", () => {
+  const anchored = rightLabelStyle({
+    nodeX: 780,
+    nodeWidth: 14,
+    wrapWidth: 1200,
+    pillWidth: 150,
+  });
+  assert.equal(anchored.left, 780 + 14 + 6);
+  assert.equal(anchored.textAlign, "left");
+
+  // Breite Pille am 230-px-Limit läuft nicht über den Wrapper-Rand.
+  const clamped = rightLabelStyle({
+    nodeX: 800,
+    nodeWidth: 14,
+    wrapWidth: 1000,
+    pillWidth: 230,
+  });
+  assert.ok(clamped.left + 230 <= 1000 - 6, `${clamped.left} + 230`);
+  assert.equal(clamped.textAlign, "left");
 });
 
 test("FR-004 Tooltip-Daten: Anteil, gebundene Regeln und Sonderrechnungs-Hinweis", () => {
@@ -206,8 +275,8 @@ test("FR-004 Tooltip-Daten: Anteil, gebundene Regeln und Sonderrechnungs-Hinweis
   assert.match(html, /15\.0 % der Einnahmen/);
   assert.match(html, /https:\/\/www\.efv\.admin\.ch\/spez/);
 
-  const groups = bandLabelGroups(model);
-  const tooltip = groupTooltip(model, groups[0]);
+  const band = model.labels.find((label) => label.kind === "band");
+  const tooltip = bandLabelTooltip(model, band);
   assert.match(tooltip, /Sonderrechnung, ausserhalb der Bundesrechnung/);
   assert.match(tooltip, /Quelle/);
   assert.match(tooltip, /Rechtsgrund/);

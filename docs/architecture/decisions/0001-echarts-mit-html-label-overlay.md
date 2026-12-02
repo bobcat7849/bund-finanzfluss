@@ -9,7 +9,7 @@
 C-004 schreibt Apache ECharts per CDN ohne Build-Step vor; C-005 schreibt vor, dass
 Label-Platzierung, Klick und Tooltips über eine HTML-Schicht über der Canvas laufen,
 weil ECharts Sankey-Labels als Canvas-Text nur in Kantenmitte platziert. Die Anforderungen
-FR-003 (eine Label-Spalte am linken Rand, Band-Labels ohne Pfeile, pro Ziel gruppiert),
+FR-003 (eine Label-Spalte am linken Rand, je Band-Fluss ein Label am eigenen Band verankert, Ausgaben-Labels linksbündig),
 FR-004 (Tooltip auf jedem Label) und NFR-005 (Text bei 200 % Zoom lesbar) sind mit den
 ECharts-eigenen Label-Mechanismen nicht erreichbar. Der validierte Prototyp (Variante A,
 Branch prototype/sankey-ui) hat das Overlay-Muster bereits demonstriert.

@@ -11,7 +11,8 @@
  * leitung an die Fokus-Zustandsmaschine aus js/main.js (FR-006).
  *
  * ECharts 5.5.1 ist exakt gepinnt (C-004/ADR-0001): das Overlay liest interne
- * Layout-Daten (`getGraph`, `getItemLayout`, `layoutInfo`); Upgrades nur mit
+ * Layout-Daten (`getGraph`, `Graph.edgeData`/`getRawDataItem`,
+ * `GraphEdge.dataIndex`, `getItemLayout`, `layoutInfo`); Upgrades nur mit
  * Overlay-Regression.
  */
 import { round1 } from "./format.js";

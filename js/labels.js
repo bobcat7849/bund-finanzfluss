@@ -3,11 +3,12 @@
  * C-005 (ADR-0001).
  *
  * ECharts liefert nur Knoten und Flüsse; diese Schicht liest die berechnete
- * Layout-Geometrie (`finished`, `getGraph`, `getItemLayout`, `layoutInfo`) und
+ * Layout-Geometrie (`finished`, `getGraph`, `Graph.edgeData`/`getRawDataItem`,
+ * `GraphEdge.dataIndex`, `getItemLayout`, `layoutInfo`) und
  * setzt alle Labels als HTML über die Canvas:
- * - linke Spalte (x = 6 px): Einnahmen- und Band-Labels, Band-Labels ohne
- *   Pfeile, pro Ziel gruppiert und beim grössten Band verankert;
- * - rechte Spalte: Ausgaben-Labels, rechtsbündig an der Kante;
+ * - linke Spalte (x = 6 px): Einnahmen- und Band-Labels, je Band-Fluss eine
+ *   eigene Pille am eigenen Band verankert, ohne Pfeile;
+ * - rechte Spalte: Ausgaben-Labels, linksbündig an der rechten Knotenkante;
  * - Mitte: Fokus-Label im Einnahmen-Fokus.
  * Jede Spalte stapelt anti-kollidierend (`stackLabels`). Tooltips kommen aus
  * js/tooltips.js, Hover hebt den Canvas-Knoten über den Chart-Vertrag hervor,
@@ -109,77 +110,99 @@ export function stackLabels(entries, options = {}) {
 }
 
 /**
- * Anzeigetext einer Pille: Name/Ziel plus kompakter Betrag.
+ * Anzeigetext einer Pille: Name plus kompakter Betrag. Band-Labels tragen den
+ * Zweck in `name`; der Zielname dient nur dem Tooltip (FR-003/FR-012c).
  * @param {{name?: string, target?: string, amount?: string}} label
  * @param {boolean} [narrow]
  * @returns {string}
  */
 export function labelText(label, narrow = false) {
   if (!label) return "";
-  const name = truncate(label.target || label.name || "", narrow ? 14 : 26);
+  const name = truncate(label.name || label.target || "", narrow ? 14 : 26);
   const value =
     typeof label.amount === "number" ? amount(label.amount) : (label.amount || "");
   return `${name} ${value}`.trim();
 }
 
 /**
- * Band-Labels pro Ziel (FR-003): mehrere Bänder zu demselben Ziel werden eine
- * Pille; ihr Tooltip sammelt Bindungsarten und Regeln. Anker ist das grösste
- * Band dieses Ziels (`mainValue`).
+ * Ankerposition je Band-Fluss (FR-003): ECharts legt für jede Kante ein
+ * eigenes Layout (`sy`/`dy`) an. Die Kante wird über ihre Band-Referenz bzw.
+ * den Link-Index unterschieden, nicht über (source,target) — zwei Bänder
+ * dürfen dieselbe Quelle und dasselbe Ziel haben.
  * @param {Record<string, any>} model View-Modell aus js/model.js
- * @returns {Array<{target: string, amount: number, labels: Array<Record<string, any>>, binding: string, rules: Array<Record<string, any>>, main: Record<string, any> | null, mainValue: number}>}
+ * @param {ReturnType<typeof readLayout>} layout
+ * @returns {Array<{label: Record<string, any>, edge: Record<string, any>, y: number}>}
  */
-export function bandLabelGroups(model) {
-  const groups = new Map();
-  const labels =
-    model && Array.isArray(model.labels)
-      ? model.labels.filter((label) => label && label.kind === "band")
-      : [];
-
-  for (const label of labels) {
-    const target = label.target || label.name || "";
-    let group = groups.get(target);
-    if (!group) {
-      group = {
-        target,
-        amount: 0,
-        labels: [],
-        bindings: [],
-        rules: [],
-        main: null,
-        mainValue: 0,
-      };
-      groups.set(target, group);
+export function bandAnchors(model, layout) {
+  if (!model || !layout) return [];
+  const edges = Array.isArray(model.edges) ? model.edges : [];
+  const graphEdges = Array.isArray(layout.edges) ? layout.edges : [];
+  const entries = [];
+  for (let index = 0; index < edges.length; index += 1) {
+    const edge = edges[index];
+    if (!edge || edge.kind !== "band" || !edge.label) continue;
+    const source = layout.nodes && layout.nodes.get(edge.source);
+    if (!source) continue;
+    let y = source.center;
+    const graphEdge = bandGraphEdge(layout, graphEdges, edge, index);
+    const edgeLayout =
+      graphEdge && typeof graphEdge.getLayout === "function" ? graphEdge.getLayout() : null;
+    if (edgeLayout && Number.isFinite(edgeLayout.sy)) {
+      const sourceY =
+        source.layout && Number.isFinite(source.layout.y) ? source.layout.y : 0;
+      const dy = Number.isFinite(edgeLayout.dy) ? edgeLayout.dy : 0;
+      y = (layout.info ? layout.info.y : 0) + sourceY + edgeLayout.sy + dy / 2;
     }
-    group.amount += Number(label.value) || 0;
-    group.labels.push(label);
-    group.rules.push(...(Array.isArray(label.rules) ? label.rules : []));
-    const binding = label.binding || "";
-    if (binding && !group.bindings.includes(binding)) group.bindings.push(binding);
+    entries.push({ label: edge.label, edge, y });
   }
+  return entries;
+}
 
-  // Hauptband aus den Kanten: grösster Bandfluss zu diesem Ziel.
-  const mode = model && model.mode;
-  for (const edge of (model && model.edges) || []) {
-    if (!edge || edge.kind !== "band" || !edge.band) continue;
-    const target = mode === "expense" ? edge.band.child : edge.band.target;
-    const group = groups.get(target);
-    if (!group) continue;
-    if (edge.value > group.mainValue) {
-      group.main = edge;
-      group.mainValue = edge.value;
+/**
+ * Kante zu einem Band-Fluss finden. Bevorzugt die Band-Referenz aus den
+ * ECharts-Linkdaten (`Graph.edgeData.getRawDataItem`, ECharts 5.5.1), sonst
+ * der Link-Index (`GraphEdge.dataIndex`, ECharts 5.5.1). Beide Felder sind
+ * versionsgepinnt zu verifizieren (C-004/ADR-0001).
+ * @param {ReturnType<typeof readLayout>} layout
+ * @param {Array<Record<string, any>>} graphEdges
+ * @param {Record<string, any>} edge Modell-Kante
+ * @param {number} index Position in `model.edges`
+ * @returns {Record<string, any> | null}
+ */
+function bandGraphEdge(layout, graphEdges, edge, index) {
+  const edgeData = layout && layout.edgeData;
+  if (edgeData && typeof edgeData.getRawDataItem === "function") {
+    for (const graphEdge of graphEdges) {
+      if (!graphEdge) continue;
+      try {
+        const raw = edgeData.getRawDataItem(graphEdge.dataIndex);
+        if (raw && raw.band && raw.band === edge.band) return graphEdge;
+      } catch (error) {
+        // Kein Rohdatenzugriff: der Link-Index unten bleibt der Rückfall.
+      }
     }
   }
+  return graphEdges.find((graphEdge) => graphEdge && graphEdge.dataIndex === index) || null;
+}
 
-  return Array.from(groups.values()).map((group) => ({
-    target: group.target,
-    amount: Math.round(group.amount * 10) / 10,
-    labels: group.labels,
-    binding: group.bindings.join(", "),
-    rules: group.rules,
-    main: group.main,
-    mainValue: group.mainValue,
-  }));
+/**
+ * Linke Kante und Ausrichtung einer rechten Ausgaben-Pille (FR-003): gespiegelt
+ * zur linken Spalte beginnt der Text an der rechten Knotenkante; breite Pillen
+ * bleiben im Wrapper-Rand.
+ * @param {{nodeX: number, nodeWidth: number, wrapWidth: number, pillWidth: number, margin?: number}} input
+ * @returns {{left: number, textAlign: "left"}}
+ */
+export function rightLabelStyle(input) {
+  const margin = Number.isFinite(input.margin) ? input.margin : LABEL_MARGIN;
+  const nodeX = Number.isFinite(input.nodeX) ? input.nodeX : 0;
+  const nodeWidth = Number.isFinite(input.nodeWidth) ? input.nodeWidth : 0;
+  const pillWidth = Number.isFinite(input.pillWidth) ? input.pillWidth : 0;
+  const anchor = nodeX + nodeWidth + margin;
+  const limit =
+    Number.isFinite(input.wrapWidth) && input.wrapWidth > 0
+      ? input.wrapWidth - margin - pillWidth
+      : Infinity;
+  return { left: Math.max(margin, Math.min(anchor, limit)), textAlign: "left" };
 }
 
 /**
@@ -229,25 +252,26 @@ export function nodeTooltipData(model, node) {
 }
 
 /**
- * Tooltip-Markup eines Band-Labels; Sonderrechnungs-Ziele ergänzen den
- * Hinweis ihres Senken-Knotens («Sonderrechnung, ausserhalb …»).
+ * Tooltip eines Band-Labels (eine Pille je Band-Fluss, FR-003); das
+ * Sonderrechnungs-Ziel ergänzt den Hinweis seines Senken-Knotens
+ * («Sonderrechnung, ausserhalb …»).
  * @param {Record<string, any>} model
- * @param {ReturnType<typeof bandLabelGroups>[number]} group
+ * @param {Record<string, any>} label Band-Label aus js/model.js
  * @param {typeof STRINGS} [strings]
  * @returns {string}
  */
-export function groupTooltip(model, group, strings = STRINGS) {
-  if (!model || !group) return "";
+export function bandLabelTooltip(model, label, strings = STRINGS) {
+  if (!model || !label) return "";
   const incomeTotal = (model.totals && model.totals.income) || 0;
   const band = {
-    binding: group.binding,
-    purposeLabel: group.target,
-    amount: group.amount,
-    rules: group.rules,
+    binding: label.binding,
+    purposeLabel: label.name,
+    amount: label.value,
+    rules: label.rules,
   };
   const html = bandTooltip(band, incomeTotal, strings);
   const sink = (model.nodes || []).find(
-    (node) => node.kind === "sonderrechnung" && node.name === group.target,
+    (node) => node.kind === "sonderrechnung" && node.name === label.target,
   );
   if (sink && sink.note) {
     return `${html}<br>${nodeTooltip({ name: "", note: sink.note }, strings)}`;
@@ -258,8 +282,10 @@ export function groupTooltip(model, group, strings = STRINGS) {
 /**
  * Positionsdaten aus der ECharts-Instanz lesen. Gibt `null`, solange kein
  * fertiges Layout vorliegt (ADR-0001: Platzierung erst nach `finished`).
+ * `edgeData` (ECharts 5.5.1) liefert die Roh-Linkdaten je Graphkante, damit
+ * Band-Labels ihre eigene Kante wiederfinden.
  * @param {Record<string, any>} instance ECharts-Instanz aus createChart
- * @returns {{info: {x: number, y: number}, nodes: Map<string, Record<string, any>>, edges: Array<Record<string, any>> | null} | null}
+ * @returns {{info: {x: number, y: number}, nodes: Map<string, Record<string, any>>, edges: Array<Record<string, any>> | null, edgeData: Record<string, any> | null} | null}
  */
 export function readLayout(instance) {
   if (!instance || typeof instance.getModel !== "function") return null;
@@ -280,14 +306,18 @@ export function readLayout(instance) {
     const layout = typeof data.getItemLayout === "function" ? data.getItemLayout(index) : null;
     if (!layout) continue;
     nodes.set(name, {
-      index,
       layout,
       x: info.x + layout.x,
       center: info.y + layout.y + layout.dy / 2,
     });
   }
   const graph = typeof series.getGraph === "function" ? series.getGraph() : null;
-  return { info, nodes, edges: graph && Array.isArray(graph.edges) ? graph.edges : null };
+  return {
+    info,
+    nodes,
+    edges: graph && Array.isArray(graph.edges) ? graph.edges : null,
+    edgeData: (graph && graph.edgeData) || null,
+  };
 }
 
 /**
@@ -479,37 +509,24 @@ export function createLabels(options) {
       const node = (model.nodes || []).find((item) => item.id === label.id);
       const position = layout.nodes.get(label.id);
       if (!node || !position) continue;
-      const entry = { label, node, y: position.center };
+      const entry = { label, node, y: position.center, position };
       if (label.side === "right") right.push(entry);
-      else if (label.side === "center") center.push({ ...entry, position });
+      else if (label.side === "center") center.push(entry);
       else left.push(entry);
     }
 
-    const groups = bandLabelGroups(model);
-    for (const group of groups) {
-      const main = group.main;
-      if (!main) continue;
-      const source = layout.nodes.get(main.source);
-      if (!source) continue;
-      let y = source.center;
-      const graphEdge = findEdge(layout, main.source, main.target);
-      const edgeLayout =
-        graphEdge && typeof graphEdge.getLayout === "function" ? graphEdge.getLayout() : null;
-      if (edgeLayout && Number.isFinite(edgeLayout.sy)) {
-        y = layout.info.y + source.layout.y + edgeLayout.sy + edgeLayout.dy / 2;
-      }
-      left.push({ group, y });
-    }
+    // FR-003: eine Pille je Band-Fluss, am eigenen Band verankert.
+    for (const band of bandAnchors(model, layout)) left.push(band);
 
     const placedLeft = stackLabels(left, { step, minY: LABEL_TOP, maxY });
     for (const entry of placedLeft) {
       const span = doc.createElement("span");
-      if (entry.group) {
+      if (entry.edge) {
         span.className = "label label--band";
         span.dataset.kind = "band";
-        span.dataset.name = entry.group.target;
-        span.textContent = labelText(entry.group, narrow);
-        const html = groupTooltip(model, entry.group, strings);
+        span.dataset.name = entry.label.name || entry.label.target || "";
+        span.textContent = labelText(entry.label, narrow);
+        const html = bandLabelTooltip(model, entry.label, strings);
         wire(span, html, null);
       } else {
         const action = clickAction(entry.node, model.totals || {}, {
@@ -548,13 +565,21 @@ export function createLabels(options) {
       span.className =
         "label label--right" + (action && action.type === "enter" ? " label--action" : "");
       span.textContent = labelText(entry.label, narrow);
-      span.style.right = `${LABEL_MARGIN}px`;
       span.style.top = `${entry.y}px`;
       span.style.maxWidth = `${pillMax}px`;
-      span.style.textAlign = "right";
       const html = nodeTooltip(nodeTooltipData(model, entry.node), strings);
       wire(span, html, entry.node, { action: Boolean(action) });
       container.appendChild(span);
+      // FR-003: linksbündig an der rechten Knotenkante, im Wrapper gehalten.
+      const style = rightLabelStyle({
+        nodeX: entry.position ? entry.position.x : 0,
+        nodeWidth:
+          entry.position && entry.position.layout ? entry.position.layout.dx : 0,
+        wrapWidth: width,
+        pillWidth: span.offsetWidth,
+      });
+      span.style.left = `${style.left}px`;
+      span.style.textAlign = style.textAlign;
     }
 
     for (const entry of center) {
@@ -634,39 +659,6 @@ export function createLabels(options) {
       return places;
     },
   };
-}
-
-/**
- * Kante des Hauptbands in der ECharts-Graph-Struktur finden.
- * @param {ReturnType<typeof readLayout>} layout
- * @param {string} source
- * @param {string} target
- * @returns {Record<string, any> | null}
- */
-function findEdge(layout, source, target) {
-  if (!layout || !layout.edges) return null;
-  for (const edge of layout.edges) {
-    const from = edge.node1 && edge.node1.dataIndex;
-    const to = edge.node2 && edge.node2.dataIndex;
-    if (from === undefined || to === undefined) continue;
-    const fromName = findName(layout, from);
-    const toName = findName(layout, to);
-    if (fromName === source && toName === target) return edge;
-  }
-  return null;
-}
-
-/**
- * @param {ReturnType<typeof readLayout>} layout
- * @param {number} index
- * @returns {string | null}
- */
-function findName(layout, index) {
-  if (!layout) return null;
-  for (const [name, node] of layout.nodes) {
-    if (node.index === index) return name;
-  }
-  return null;
 }
 
 /**

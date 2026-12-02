@@ -201,6 +201,7 @@ test("TC-5.1 (FR-001) Gesamtansicht: drei Spalten, Bänder, ausgeglichene Mitte"
     if (node.kind === "bund") {
       assert.equal(inflow.get(node.name), outflow.get(node.name), "Bund");
       assert.equal(inflow.get(node.name), 85);
+      assert.equal(node.value, 85, "FR-005: Bund-Höhe = Poolsumme");
     } else if (node.kind === "expense") {
       assert.equal(inflow.get(node.name), node.value, node.name);
     } else {
@@ -234,6 +235,7 @@ test("TC-5.1 (FR-007) Saldo: unsichtbarer Restausgleich hält die Mitte im Gleic
   const { inflow, outflow } = flowSums(series(option).links);
   assert.equal(inflow.get("bund"), outflow.get("bund"));
   assert.equal(inflow.get("bund"), 95);
+  assert.equal(nodeOf(option, "bund").value, 95, "FR-005: Bund-Höhe = Poolsumme");
 });
 
 test("TC-5.1 (FR-005) Sonderrechnungs-Senke am rechten Rand", () => {
@@ -262,6 +264,7 @@ test("TC-5.1 (FR-005) Sonderrechnungs-Senke am rechten Rand", () => {
 
   const { inflow, outflow } = flowSums(series(option).links);
   assert.equal(inflow.get("bund"), outflow.get("bund"));
+  assert.equal(nodeOf(option, "bund").value, 80, "FR-005: ohne Sonderrechnungs-Band");
 });
 
 test("TC-5.2 (FR-006) Ausgaben-Fokus: gefilterte Einnahmen, Rest unsichtbar", () => {
@@ -299,6 +302,7 @@ test("TC-5.2 (FR-006) Ausgaben-Fokus: gefilterte Einnahmen, Rest unsichtbar", ()
   const { inflow, outflow } = flowSums(series(option).links);
   assert.equal(inflow.get("bund"), 100);
   assert.equal(outflow.get("bund"), 100);
+  assert.equal(nodeOf(option, "bund").value, 100, "FR-005: Bund-Höhe = Poolsumme");
 });
 
 test("TC-5.2 (FR-006) Einnahmen-Fokus: Unterebene links, Fokus Mitte, Ausschnitt rechts", () => {

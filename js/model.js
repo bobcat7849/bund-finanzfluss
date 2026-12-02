@@ -32,6 +32,7 @@
  * @property {number} value Mio. CHF
  * @property {"pool"|"band"|"focus"|"hidden"} kind
  * @property {Object} [band] Band-Objekt bei kind "band"
+ * @property {Object} [label] Band-Label bei kind "band" (eine Pille je Fluss)
  *
  * @typedef {Object} ModelBand
  * @property {string} anchor Einnahme-Knoten (Regel-Anker)
@@ -210,7 +211,10 @@ export function computeBands(budget) {
 }
 
 /**
- * Band-Labels pro Ziel (Aufgabengebiet) gruppiert.
+ * Band-Gruppen je Ziel (Aufgabengebiet) als Auswertungs-/Teststruktur. Das
+ * Label-Overlay platziert seit FR-003 je Band-Fluss eine eigene Pille und
+ * nutzt diese Gruppierung nicht mehr; Tooltips lesen `label.rules` bzw.
+ * `model.bands` direkt.
  * @param {Array<Record<string, any>>} bands
  * @returns {Array<{target: string, value: number, items: Array<Record<string, any>>}>}
  */
@@ -236,9 +240,10 @@ function groupBands(bands) {
 }
 
 /**
- * Band-Label pro Ziel (S3: Übersicht und Ausgaben-Fokus teilen den Aufbau).
+ * Band-Label je Band-Fluss (FR-003; Übersicht und Ausgaben-Fokus teilen den
+ * Aufbau).
  * @param {Record<string, any>} band
- * @param {string} target Anzeige-Ziel im Label
+ * @param {string} target Anzeige-Ziel im Tooltip
  * @returns {Record<string, any>}
  */
 function bandLabel(band, target) {
@@ -309,19 +314,23 @@ export function buildOverview(budget) {
   const edges = [];
   const labels = [];
 
+  let bundValue = 0;
   for (const node of incomeNodes(budget)) {
     nodes.push(node);
     const toBund = round1(node.value - (outBySource[node.name] || 0));
     if (toBund > FLOW_EPSILON) {
       edges.push({ source: node.id, target: BUND_ID, value: toBund, kind: "pool" });
+      bundValue = add(bundValue, toBund);
     }
     labels.push(makeLabel("income", node.name, node.value, "left", { id: node.id }));
   }
 
+  // FR-005: der Bund führt nur die nicht zweckgebundenen Flüsse; seine Höhe
+  // ist die Summe dieser Pool-Einflüsse, nicht das Einnahmen-Total.
   nodes.push({
     id: BUND_ID,
     name: BUND,
-    value: round1(budget.totals.income),
+    value: bundValue,
     kind: "bund",
     side: "center",
   });
@@ -354,15 +363,18 @@ export function buildOverview(budget) {
 
   for (const band of bands) {
     const sonder = band.zielArt === "sonderrechnung";
+    const label = bandLabel(band, band.target);
     edges.push({
       source: nodeId(INCOME_PREFIX, band.anchor),
       target: nodeId(sonder ? SONDER_PREFIX : EXPENSE_PREFIX, band.target),
       value: band.amount,
       kind: "band",
       band,
+      label,
     });
-    // Band-Label links; der Sonderrechnungs-Zielknoten selbst bleibt unbeschriftet.
-    labels.push(bandLabel(band, band.target));
+    // Band-Label links, eine Pille je Band-Fluss (FR-003); der
+    // Sonderrechnungs-Zielknoten selbst bleibt unbeschriftet.
+    labels.push(label);
   }
 
   const hiddenRest = balanceBund(nodes, edges);
@@ -459,7 +471,7 @@ export function buildExpenseFocus(budget, name) {
   nodes.push({
     id: BUND_ID,
     name: BUND,
-    value: round1(budget.totals.income),
+    value: bundIn,
     kind: "bund",
     side: "center",
   });
@@ -475,14 +487,16 @@ export function buildExpenseFocus(budget, name) {
   }
 
   for (const band of focusBands) {
+    const label = bandLabel(band, band.child);
     edges.push({
       source: nodeId(INCOME_PREFIX, band.anchor),
       target: nodeId(EXPENSE_PREFIX, band.child),
       value: band.amount,
       kind: "band",
       band,
+      label,
     });
-    labels.push(bandLabel(band, band.child));
+    labels.push(label);
   }
 
   const focusPool = round1(group.value - sumBy(children, (child) => childBands[child.name] || 0));

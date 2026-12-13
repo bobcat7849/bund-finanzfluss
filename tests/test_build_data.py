@@ -92,6 +92,8 @@ EXPENSES = {
     },
     "Umwelt und Raumordnung": {"Umwelt": 5000.0},
     "Wirtschaft": {"Energie": 10000.0},
+    "Landwirtschaft und Ernährung": {"Landwirtschaft und Ernährung": 5000.0},
+    "Kultur und Freizeit": {"Kulturförderung": 500.0},
     "Finanzen und Steuern": {"Anteile an Bundeseinnahmen": 15000.0},
 }
 

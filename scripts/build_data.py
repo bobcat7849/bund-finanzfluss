@@ -115,6 +115,19 @@ DBST_OTHER = "Übrige Branchen"
 DBST_MIN_VALUE = 100.0
 DBST_SHARE_TOLERANCE = 0.001
 
+# FR-017/FR-016: finanzielle Subventionen an die Privatwirtschaft (enge
+# Definition), Beträge der Staatsrechnung 2025 aus der offiziellen
+# Subventionsdatenbank des Bundes; Werte und Abgrenzung in docs/subsidies.md.
+SUBSIDY_SOURCE = "EFV, Datenbank der Bundessubventionen (Staatsrechnung 2025)"
+SUBSIDY_SOURCE_URL = (
+    "https://www.data.finance.admin.ch/superset/dashboard/subventionen/"
+)
+SUBSIDY_DEFINITION = (
+    "Finanzielle Subventionen an die Privatwirtschaft (enge Definition; ohne "
+    "Beiträge an Sozialversicherungen, Kantone, Fonds und öffentliche Institutionen)"
+)
+SUBSIDY_BAND_MIN = 100.0
+
 
 def _rule(
     anchor,
@@ -149,6 +162,17 @@ def _rule(
         "sourceUrl": source_url,
         "legal": legal,
         "legalUrl": legal_url,
+    }
+
+
+def _subsidy(expense_group, expense_child, amount, note):
+    return {
+        "expenseGroup": expense_group,
+        "expenseChild": expense_child,
+        "amount": amount,
+        "note": note,
+        "source": SUBSIDY_SOURCE,
+        "sourceUrl": SUBSIDY_SOURCE_URL,
     }
 
 
@@ -496,6 +520,181 @@ EARMARKS = [
         ziel_art="sonderrechnung",
     ),
 ]
+
+# FR-017/FR-016: kuratierte Subventionsregeln (docs/subsidies.md), Rechnung
+# 2025. Position = Aufgabengebiet-Gruppe › Kind des dargestellten
+# Ausgabenbaums; mehrere Regeln dürfen auf derselben Position liegen.
+SUBSIDIES = [
+    # Landwirtschaft und Ernährung › Landwirtschaft und Ernährung (3'674.2)
+    _subsidy(
+        "Landwirtschaft und Ernährung",
+        "Landwirtschaft und Ernährung",
+        2810.4,
+        "Direktzahlungen an private Landwirtschaftsbetriebe.",
+    ),
+    _subsidy(
+        "Landwirtschaft und Ernährung",
+        "Landwirtschaft und Ernährung",
+        382.9,
+        "Zulagen an private Milchverarbeiter.",
+    ),
+    _subsidy(
+        "Landwirtschaft und Ernährung",
+        "Landwirtschaft und Ernährung",
+        87.0,
+        "Beiträge an Strukturverbesserungen privater Landwirtschaftsbetriebe.",
+    ),
+    _subsidy(
+        "Landwirtschaft und Ernährung",
+        "Landwirtschaft und Ernährung",
+        71.7,
+        "Beihilfen an den privaten Pflanzenbau.",
+    ),
+    _subsidy(
+        "Landwirtschaft und Ernährung",
+        "Landwirtschaft und Ernährung",
+        67.9,
+        "Förderung von Qualität und Absatz landwirtschaftlicher Produkte privater Anbieter.",
+    ),
+    _subsidy(
+        "Landwirtschaft und Ernährung",
+        "Landwirtschaft und Ernährung",
+        44.6,
+        "Beiträge an private Pflanzen- und Tierzuchtorganisationen.",
+    ),
+    _subsidy(
+        "Landwirtschaft und Ernährung",
+        "Landwirtschaft und Ernährung",
+        15.7,
+        "Getreidezulage an private Verarbeiter.",
+    ),
+    _subsidy(
+        "Landwirtschaft und Ernährung",
+        "Landwirtschaft und Ernährung",
+        2.6,
+        "Beihilfen an die private Viehwirtschaft.",
+    ),
+    _subsidy(
+        "Landwirtschaft und Ernährung",
+        "Landwirtschaft und Ernährung",
+        2.0,
+        "Prämienverbilligung für Ernteversicherungen privater Betriebe.",
+    ),
+    # Wirtschaft › Energie (1'906.3)
+    _subsidy(
+        "Wirtschaft",
+        "Energie",
+        239.4,
+        "Gebäudeprogramm: Förderung von Gebäudesanierungen und erneuerbaren Energien bei privaten Eigentümern und Unternehmen.",
+    ),
+    _subsidy(
+        "Wirtschaft",
+        "Energie",
+        144.1,
+        "Impulsprogramm für Heizungsersatz und Energieeffizienz bei privaten Gebäudeeigentümern.",
+    ),
+    _subsidy(
+        "Wirtschaft",
+        "Energie",
+        21.9,
+        "Förderprogramme von EnergieSchweiz für private Akteure.",
+    ),
+    # Kultur und Freizeit › Kulturförderung (143.4)
+    _subsidy(
+        "Kultur und Freizeit",
+        "Kulturförderung",
+        31.2,
+        "Filmförderung an private Produktions- und Verleihfirmen.",
+    ),
+    _subsidy(
+        "Kultur und Freizeit",
+        "Kulturförderung",
+        11.7,
+        "Beiträge an private Kulturorganisationen für Verständigung und Austausch.",
+    ),
+    _subsidy(
+        "Kultur und Freizeit",
+        "Kulturförderung",
+        10.6,
+        "Förderung der Filmkultur bei privaten Veranstaltern.",
+    ),
+    _subsidy(
+        "Kultur und Freizeit",
+        "Kulturförderung",
+        7.5,
+        "Förderung der musikalischen Bildung privater Anbieter.",
+    ),
+    _subsidy(
+        "Kultur und Freizeit",
+        "Kulturförderung",
+        5.2,
+        "Förderung von Kultur und Sprache in Graubünden durch private Träger.",
+    ),
+    _subsidy(
+        "Kultur und Freizeit",
+        "Kulturförderung",
+        4.5,
+        "Leseförderung bei privaten Organisationen.",
+    ),
+    _subsidy(
+        "Kultur und Freizeit",
+        "Kulturförderung",
+        3.5,
+        "Beiträge an private kulturelle Organisationen.",
+    ),
+    _subsidy(
+        "Kultur und Freizeit",
+        "Kulturförderung",
+        3.0,
+        "Preise, Auszeichnungen und Ankäufe bei privaten Kulturschaffenden.",
+    ),
+    _subsidy(
+        "Kultur und Freizeit",
+        "Kulturförderung",
+        2.4,
+        "Förderung von Kultur und Sprache im Tessin durch private Träger.",
+    ),
+    _subsidy(
+        "Kultur und Freizeit",
+        "Kulturförderung",
+        1.9,
+        "Literaturförderung privater Autorinnen und Autoren.",
+    ),
+    _subsidy(
+        "Kultur und Freizeit",
+        "Kulturförderung",
+        1.8,
+        "Förderung der kulturellen Teilhabe bei privaten Organisationen.",
+    ),
+    _subsidy(
+        "Kultur und Freizeit",
+        "Kulturförderung",
+        1.4,
+        "Beiträge an private Organisationen der Jenischen, Sinti und nomadischen Lebensweise.",
+    ),
+    _subsidy(
+        "Kultur und Freizeit",
+        "Kulturförderung",
+        1.0,
+        "Beiträge an die Ausbildung privater Programmschaffender.",
+    ),
+    _subsidy(
+        "Kultur und Freizeit",
+        "Kulturförderung",
+        0.7,
+        "Beiträge an private Kulturveranstaltungen und -projekte.",
+    ),
+]
+
+SUBSIDY_FIELDS = (
+    "expenseGroup",
+    "expenseChild",
+    "amount",
+    "note",
+    "source",
+    "sourceUrl",
+)
+
 
 RULE_FIELDS = (
     "anchor",
@@ -968,6 +1167,114 @@ def attach_earmarks(budget, rows):
     ]
 
 
+def attach_subsidies(budget):
+    """FR-017/FR-016: Subventionsregeln prüfen und als Bänder/Fussnote ausgeben.
+
+    Harte Pforten: vollständiges Schema, Position im dargestellten
+    Aufgabengebiete-Baum, keine doppelte Regel (Position + Zweck), Bandsumme je
+    Position ≤ Positionswert und je Aufgabengebiet ≤ Gebietswert (FR-011).
+    Regeln unter 100 Mio. CHF werden keine Bänder, sondern die Fussnote
+    `subsidiesSmall`; `subsidiesTotal` zählt alle Regeln.
+    """
+    if not SUBSIDIES:
+        return
+    targets = {
+        (group["name"], child["name"]): child["value"]
+        for group in budget["expenses"]["children"]
+        for child in group.get("children", [])
+    }
+    group_values = {
+        group["name"]: group["value"] for group in budget["expenses"]["children"]
+    }
+    seen = set()
+    position_sums = {}
+    group_sums = {}
+    rules = []
+    for number, rule in enumerate(SUBSIDIES, start=1):
+        missing = [field for field in SUBSIDY_FIELDS if not rule.get(field)]
+        if missing:
+            raise BuildError(
+                f"Subventionsregel {number}: Felder fehlen: {', '.join(missing)}"
+            )
+        if rule["amount"] <= 0:
+            raise BuildError(f"Subventionsregel {number}: Betrag muss positiv sein")
+        if not rule["sourceUrl"].startswith("https://"):
+            raise BuildError(
+                f"Subventionsregel {number}: sourceUrl ist keine https-URL"
+            )
+        target = (rule["expenseGroup"], rule["expenseChild"])
+        if target not in targets:
+            raise BuildError(
+                f"Subventionsregel {number}: Position «{target[0]} › {target[1]}» "
+                "fehlt im Ausgabenbaum"
+            )
+        identity = target + (rule["note"],)
+        if identity in seen:
+            raise BuildError(
+                f"Subventionsregel {number}: Position «{target[0]} › {target[1]}» "
+                "mit gleichem Zweck doppelt vorhanden"
+            )
+        seen.add(identity)
+        values = dict(rule)
+        values["positionValue"] = targets[target]
+        rules.append(values)
+        position_sums[target] = round(
+            position_sums.get(target, 0.0) + rule["amount"], 1
+        )
+        group_sums[target[0]] = round(
+            group_sums.get(target[0], 0.0) + rule["amount"], 1
+        )
+
+    for (group, child), total in position_sums.items():
+        base = targets[(group, child)]
+        if total > base + tolerance(base):
+            raise BuildError(
+                f"Subventionen: {group} › {child}: Bandsumme {total} übersteigt "
+                f"Kindwert {base} Mio. CHF"
+            )
+    for group, total in group_sums.items():
+        base = group_values[group]
+        if total > base + tolerance(base):
+            raise BuildError(
+                f"Subventionen: Aufgabengebiet «{group}»: Bandsumme {total} "
+                f"übersteigt Gebietswert {base} Mio. CHF"
+            )
+
+    bands = [rule for rule in rules if rule["amount"] >= SUBSIDY_BAND_MIN]
+    small = [rule for rule in rules if rule["amount"] < SUBSIDY_BAND_MIN]
+    total = round(sum(rule["amount"] for rule in rules), 1)
+    budget["subsidies"] = bands
+    budget["subsidiesTotal"] = total
+    budget["meta"]["subsidies"] = {
+        "definition": SUBSIDY_DEFINITION,
+        "source": SUBSIDY_SOURCE,
+        "sourceUrl": SUBSIDY_SOURCE_URL,
+        "dataYear": budget["meta"]["year"],
+        "total": total,
+    }
+    if small:
+        items = [
+            {
+                "expenseGroup": rule["expenseGroup"],
+                "expenseChild": rule["expenseChild"],
+                "amount": rule["amount"],
+                "note": rule["note"],
+                "source": rule["source"],
+                "sourceUrl": rule["sourceUrl"],
+            }
+            for rule in small
+        ]
+        budget["footnotes"] = [
+            *budget.get("footnotes", []),
+            {
+                "kind": "subsidiesSmall",
+                "title": "Subventionen unter 100 Mio. CHF",
+                "total": round(sum(rule["amount"] for rule in small), 1),
+                "items": items,
+            },
+        ]
+
+
 def mwst_origin():
     """FR-015/NFR-002: Herkunfts-Angabe jedes MWST-Kindes."""
     return {
@@ -1203,6 +1510,7 @@ def build(csv_path, out_path):
     attach_dbst_origins(budget, year_rows)
     attach_earmarks(budget, year_rows)
     budget["footnotes"] = FOOTNOTES
+    attach_subsidies(budget)
 
     write_output(budget, out_path, Path(csv_path).name)
     return budget

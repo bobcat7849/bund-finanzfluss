@@ -18,6 +18,13 @@ const BUDGET = {
         "sourceUrl": "https://dam-api.bfs.admin.ch/hub/api/dam/assets/36813485/master",
         "method": "Schätzung"
       }
+    },
+    "subsidies": {
+      "definition": "Finanzielle Subventionen an die Privatwirtschaft (enge Definition; ohne Beiträge an Sozialversicherungen, Kantone, Fonds und öffentliche Institutionen)",
+      "source": "EFV, Datenbank der Bundessubventionen (Staatsrechnung 2025)",
+      "sourceUrl": "https://www.data.finance.admin.ch/superset/dashboard/subventionen/",
+      "dataYear": 2025,
+      "total": 3976.6
     }
   },
   "totals": {
@@ -1274,6 +1281,228 @@ const BUDGET = {
       "title": "Mineralölsteuer-Grundsteuer für den NAF",
       "amount": 0.0,
       "note": "Die 10 % der Grundsteuer waren 2024–2028 rechtlich vorgesehen, sind aber null — aktuell nicht in den NAF eingelegt."
+    },
+    {
+      "kind": "subsidiesSmall",
+      "title": "Subventionen unter 100 Mio. CHF",
+      "total": 399.8,
+      "items": [
+        {
+          "expenseGroup": "Landwirtschaft und Ernährung",
+          "expenseChild": "Landwirtschaft und Ernährung",
+          "amount": 87.0,
+          "note": "Beiträge an Strukturverbesserungen privater Landwirtschaftsbetriebe.",
+          "source": "EFV, Datenbank der Bundessubventionen (Staatsrechnung 2025)",
+          "sourceUrl": "https://www.data.finance.admin.ch/superset/dashboard/subventionen/"
+        },
+        {
+          "expenseGroup": "Landwirtschaft und Ernährung",
+          "expenseChild": "Landwirtschaft und Ernährung",
+          "amount": 71.7,
+          "note": "Beihilfen an den privaten Pflanzenbau.",
+          "source": "EFV, Datenbank der Bundessubventionen (Staatsrechnung 2025)",
+          "sourceUrl": "https://www.data.finance.admin.ch/superset/dashboard/subventionen/"
+        },
+        {
+          "expenseGroup": "Landwirtschaft und Ernährung",
+          "expenseChild": "Landwirtschaft und Ernährung",
+          "amount": 67.9,
+          "note": "Förderung von Qualität und Absatz landwirtschaftlicher Produkte privater Anbieter.",
+          "source": "EFV, Datenbank der Bundessubventionen (Staatsrechnung 2025)",
+          "sourceUrl": "https://www.data.finance.admin.ch/superset/dashboard/subventionen/"
+        },
+        {
+          "expenseGroup": "Landwirtschaft und Ernährung",
+          "expenseChild": "Landwirtschaft und Ernährung",
+          "amount": 44.6,
+          "note": "Beiträge an private Pflanzen- und Tierzuchtorganisationen.",
+          "source": "EFV, Datenbank der Bundessubventionen (Staatsrechnung 2025)",
+          "sourceUrl": "https://www.data.finance.admin.ch/superset/dashboard/subventionen/"
+        },
+        {
+          "expenseGroup": "Landwirtschaft und Ernährung",
+          "expenseChild": "Landwirtschaft und Ernährung",
+          "amount": 15.7,
+          "note": "Getreidezulage an private Verarbeiter.",
+          "source": "EFV, Datenbank der Bundessubventionen (Staatsrechnung 2025)",
+          "sourceUrl": "https://www.data.finance.admin.ch/superset/dashboard/subventionen/"
+        },
+        {
+          "expenseGroup": "Landwirtschaft und Ernährung",
+          "expenseChild": "Landwirtschaft und Ernährung",
+          "amount": 2.6,
+          "note": "Beihilfen an die private Viehwirtschaft.",
+          "source": "EFV, Datenbank der Bundessubventionen (Staatsrechnung 2025)",
+          "sourceUrl": "https://www.data.finance.admin.ch/superset/dashboard/subventionen/"
+        },
+        {
+          "expenseGroup": "Landwirtschaft und Ernährung",
+          "expenseChild": "Landwirtschaft und Ernährung",
+          "amount": 2.0,
+          "note": "Prämienverbilligung für Ernteversicherungen privater Betriebe.",
+          "source": "EFV, Datenbank der Bundessubventionen (Staatsrechnung 2025)",
+          "sourceUrl": "https://www.data.finance.admin.ch/superset/dashboard/subventionen/"
+        },
+        {
+          "expenseGroup": "Wirtschaft",
+          "expenseChild": "Energie",
+          "amount": 21.9,
+          "note": "Förderprogramme von EnergieSchweiz für private Akteure.",
+          "source": "EFV, Datenbank der Bundessubventionen (Staatsrechnung 2025)",
+          "sourceUrl": "https://www.data.finance.admin.ch/superset/dashboard/subventionen/"
+        },
+        {
+          "expenseGroup": "Kultur und Freizeit",
+          "expenseChild": "Kulturförderung",
+          "amount": 31.2,
+          "note": "Filmförderung an private Produktions- und Verleihfirmen.",
+          "source": "EFV, Datenbank der Bundessubventionen (Staatsrechnung 2025)",
+          "sourceUrl": "https://www.data.finance.admin.ch/superset/dashboard/subventionen/"
+        },
+        {
+          "expenseGroup": "Kultur und Freizeit",
+          "expenseChild": "Kulturförderung",
+          "amount": 11.7,
+          "note": "Beiträge an private Kulturorganisationen für Verständigung und Austausch.",
+          "source": "EFV, Datenbank der Bundessubventionen (Staatsrechnung 2025)",
+          "sourceUrl": "https://www.data.finance.admin.ch/superset/dashboard/subventionen/"
+        },
+        {
+          "expenseGroup": "Kultur und Freizeit",
+          "expenseChild": "Kulturförderung",
+          "amount": 10.6,
+          "note": "Förderung der Filmkultur bei privaten Veranstaltern.",
+          "source": "EFV, Datenbank der Bundessubventionen (Staatsrechnung 2025)",
+          "sourceUrl": "https://www.data.finance.admin.ch/superset/dashboard/subventionen/"
+        },
+        {
+          "expenseGroup": "Kultur und Freizeit",
+          "expenseChild": "Kulturförderung",
+          "amount": 7.5,
+          "note": "Förderung der musikalischen Bildung privater Anbieter.",
+          "source": "EFV, Datenbank der Bundessubventionen (Staatsrechnung 2025)",
+          "sourceUrl": "https://www.data.finance.admin.ch/superset/dashboard/subventionen/"
+        },
+        {
+          "expenseGroup": "Kultur und Freizeit",
+          "expenseChild": "Kulturförderung",
+          "amount": 5.2,
+          "note": "Förderung von Kultur und Sprache in Graubünden durch private Träger.",
+          "source": "EFV, Datenbank der Bundessubventionen (Staatsrechnung 2025)",
+          "sourceUrl": "https://www.data.finance.admin.ch/superset/dashboard/subventionen/"
+        },
+        {
+          "expenseGroup": "Kultur und Freizeit",
+          "expenseChild": "Kulturförderung",
+          "amount": 4.5,
+          "note": "Leseförderung bei privaten Organisationen.",
+          "source": "EFV, Datenbank der Bundessubventionen (Staatsrechnung 2025)",
+          "sourceUrl": "https://www.data.finance.admin.ch/superset/dashboard/subventionen/"
+        },
+        {
+          "expenseGroup": "Kultur und Freizeit",
+          "expenseChild": "Kulturförderung",
+          "amount": 3.5,
+          "note": "Beiträge an private kulturelle Organisationen.",
+          "source": "EFV, Datenbank der Bundessubventionen (Staatsrechnung 2025)",
+          "sourceUrl": "https://www.data.finance.admin.ch/superset/dashboard/subventionen/"
+        },
+        {
+          "expenseGroup": "Kultur und Freizeit",
+          "expenseChild": "Kulturförderung",
+          "amount": 3.0,
+          "note": "Preise, Auszeichnungen und Ankäufe bei privaten Kulturschaffenden.",
+          "source": "EFV, Datenbank der Bundessubventionen (Staatsrechnung 2025)",
+          "sourceUrl": "https://www.data.finance.admin.ch/superset/dashboard/subventionen/"
+        },
+        {
+          "expenseGroup": "Kultur und Freizeit",
+          "expenseChild": "Kulturförderung",
+          "amount": 2.4,
+          "note": "Förderung von Kultur und Sprache im Tessin durch private Träger.",
+          "source": "EFV, Datenbank der Bundessubventionen (Staatsrechnung 2025)",
+          "sourceUrl": "https://www.data.finance.admin.ch/superset/dashboard/subventionen/"
+        },
+        {
+          "expenseGroup": "Kultur und Freizeit",
+          "expenseChild": "Kulturförderung",
+          "amount": 1.9,
+          "note": "Literaturförderung privater Autorinnen und Autoren.",
+          "source": "EFV, Datenbank der Bundessubventionen (Staatsrechnung 2025)",
+          "sourceUrl": "https://www.data.finance.admin.ch/superset/dashboard/subventionen/"
+        },
+        {
+          "expenseGroup": "Kultur und Freizeit",
+          "expenseChild": "Kulturförderung",
+          "amount": 1.8,
+          "note": "Förderung der kulturellen Teilhabe bei privaten Organisationen.",
+          "source": "EFV, Datenbank der Bundessubventionen (Staatsrechnung 2025)",
+          "sourceUrl": "https://www.data.finance.admin.ch/superset/dashboard/subventionen/"
+        },
+        {
+          "expenseGroup": "Kultur und Freizeit",
+          "expenseChild": "Kulturförderung",
+          "amount": 1.4,
+          "note": "Beiträge an private Organisationen der Jenischen, Sinti und nomadischen Lebensweise.",
+          "source": "EFV, Datenbank der Bundessubventionen (Staatsrechnung 2025)",
+          "sourceUrl": "https://www.data.finance.admin.ch/superset/dashboard/subventionen/"
+        },
+        {
+          "expenseGroup": "Kultur und Freizeit",
+          "expenseChild": "Kulturförderung",
+          "amount": 1.0,
+          "note": "Beiträge an die Ausbildung privater Programmschaffender.",
+          "source": "EFV, Datenbank der Bundessubventionen (Staatsrechnung 2025)",
+          "sourceUrl": "https://www.data.finance.admin.ch/superset/dashboard/subventionen/"
+        },
+        {
+          "expenseGroup": "Kultur und Freizeit",
+          "expenseChild": "Kulturförderung",
+          "amount": 0.7,
+          "note": "Beiträge an private Kulturveranstaltungen und -projekte.",
+          "source": "EFV, Datenbank der Bundessubventionen (Staatsrechnung 2025)",
+          "sourceUrl": "https://www.data.finance.admin.ch/superset/dashboard/subventionen/"
+        }
+      ]
     }
-  ]
+  ],
+  "subsidies": [
+    {
+      "expenseGroup": "Landwirtschaft und Ernährung",
+      "expenseChild": "Landwirtschaft und Ernährung",
+      "amount": 2810.4,
+      "note": "Direktzahlungen an private Landwirtschaftsbetriebe.",
+      "source": "EFV, Datenbank der Bundessubventionen (Staatsrechnung 2025)",
+      "sourceUrl": "https://www.data.finance.admin.ch/superset/dashboard/subventionen/",
+      "positionValue": 3674.2
+    },
+    {
+      "expenseGroup": "Landwirtschaft und Ernährung",
+      "expenseChild": "Landwirtschaft und Ernährung",
+      "amount": 382.9,
+      "note": "Zulagen an private Milchverarbeiter.",
+      "source": "EFV, Datenbank der Bundessubventionen (Staatsrechnung 2025)",
+      "sourceUrl": "https://www.data.finance.admin.ch/superset/dashboard/subventionen/",
+      "positionValue": 3674.2
+    },
+    {
+      "expenseGroup": "Wirtschaft",
+      "expenseChild": "Energie",
+      "amount": 239.4,
+      "note": "Gebäudeprogramm: Förderung von Gebäudesanierungen und erneuerbaren Energien bei privaten Eigentümern und Unternehmen.",
+      "source": "EFV, Datenbank der Bundessubventionen (Staatsrechnung 2025)",
+      "sourceUrl": "https://www.data.finance.admin.ch/superset/dashboard/subventionen/",
+      "positionValue": 1906.3
+    },
+    {
+      "expenseGroup": "Wirtschaft",
+      "expenseChild": "Energie",
+      "amount": 144.1,
+      "note": "Impulsprogramm für Heizungsersatz und Energieeffizienz bei privaten Gebäudeeigentümern.",
+      "source": "EFV, Datenbank der Bundessubventionen (Staatsrechnung 2025)",
+      "sourceUrl": "https://www.data.finance.admin.ch/superset/dashboard/subventionen/",
+      "positionValue": 1906.3
+    }
+  ],
+  "subsidiesTotal": 3976.6
 };

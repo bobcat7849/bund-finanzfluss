@@ -5,7 +5,14 @@ const BUDGET = {
     "label": "Staatsrechnung 2025",
     "source": "EFV, Bundesfinanzen – Gesamthaushalt (Open Government Data)",
     "sourceUrl": "https://opendata.swiss/de/dataset/bundesfinanzen-gesamthaushalt",
-    "unit": "Mio. CHF"
+    "unit": "Mio. CHF",
+    "origin": {
+      "mwst": {
+        "dataYear": 2024,
+        "source": "ESTV, Die Mehrwertsteuer in der Schweiz 2024 (MWST-Statistik), Blatt «T 4.1»",
+        "sourceUrl": "https://www.estv.admin.ch/dam/de/sd-web/z1pTXbIZmJ11/statistik-mwst-2024-de.xlsx"
+      }
+    }
   },
   "totals": {
     "income": 87829.2,
@@ -26,7 +33,189 @@ const BUDGET = {
           },
           {
             "name": "Mehrwertsteuer",
-            "value": 27618.1
+            "value": 27618.1,
+            "children": [
+              {
+                "name": "HANDEL; INSTANDHALTUNG UND REPARATUR VON MOTORFAHRZEUGE",
+                "value": 5560.0,
+                "origin": {
+                  "kind": "official",
+                  "dataYear": 2024,
+                  "source": "ESTV, Die Mehrwertsteuer in der Schweiz 2024 (MWST-Statistik), Blatt «T 4.1»",
+                  "sourceUrl": "https://www.estv.admin.ch/dam/de/sd-web/z1pTXbIZmJ11/statistik-mwst-2024-de.xlsx"
+                }
+              },
+              {
+                "name": "ERBRINGUNG VON FREIBERUFLICHEN, WISSENSCHAFTLICHEN UND TECHNISCHEN DIENSTLEISTUNGEN",
+                "value": 3806.2,
+                "origin": {
+                  "kind": "official",
+                  "dataYear": 2024,
+                  "source": "ESTV, Die Mehrwertsteuer in der Schweiz 2024 (MWST-Statistik), Blatt «T 4.1»",
+                  "sourceUrl": "https://www.estv.admin.ch/dam/de/sd-web/z1pTXbIZmJ11/statistik-mwst-2024-de.xlsx"
+                }
+              },
+              {
+                "name": "BAUGEWERBE/BAU",
+                "value": 3367.8,
+                "origin": {
+                  "kind": "official",
+                  "dataYear": 2024,
+                  "source": "ESTV, Die Mehrwertsteuer in der Schweiz 2024 (MWST-Statistik), Blatt «T 4.1»",
+                  "sourceUrl": "https://www.estv.admin.ch/dam/de/sd-web/z1pTXbIZmJ11/statistik-mwst-2024-de.xlsx"
+                }
+              },
+              {
+                "name": "INFORMATION UND KOMMUNIKATION",
+                "value": 2884.1,
+                "origin": {
+                  "kind": "official",
+                  "dataYear": 2024,
+                  "source": "ESTV, Die Mehrwertsteuer in der Schweiz 2024 (MWST-Statistik), Blatt «T 4.1»",
+                  "sourceUrl": "https://www.estv.admin.ch/dam/de/sd-web/z1pTXbIZmJ11/statistik-mwst-2024-de.xlsx"
+                }
+              },
+              {
+                "name": "VERARBEITENDES GEWERBE/HERSTELLUNG VON WAREN",
+                "value": 2765.2,
+                "origin": {
+                  "kind": "official",
+                  "dataYear": 2024,
+                  "source": "ESTV, Die Mehrwertsteuer in der Schweiz 2024 (MWST-Statistik), Blatt «T 4.1»",
+                  "sourceUrl": "https://www.estv.admin.ch/dam/de/sd-web/z1pTXbIZmJ11/statistik-mwst-2024-de.xlsx"
+                }
+              },
+              {
+                "name": "ERBRINGUNG VON SONSTIGEN WIRTSCHAFTLICHEN DIENSTLEISTUNGEN",
+                "value": 2016.4,
+                "origin": {
+                  "kind": "official",
+                  "dataYear": 2024,
+                  "source": "ESTV, Die Mehrwertsteuer in der Schweiz 2024 (MWST-Statistik), Blatt «T 4.1»",
+                  "sourceUrl": "https://www.estv.admin.ch/dam/de/sd-web/z1pTXbIZmJ11/statistik-mwst-2024-de.xlsx"
+                }
+              },
+              {
+                "name": "ERBRINGUNG VON FINANZ- UND VERSICHERUNGSDIENSTLEISTUNGEN",
+                "value": 1400.5,
+                "origin": {
+                  "kind": "official",
+                  "dataYear": 2024,
+                  "source": "ESTV, Die Mehrwertsteuer in der Schweiz 2024 (MWST-Statistik), Blatt «T 4.1»",
+                  "sourceUrl": "https://www.estv.admin.ch/dam/de/sd-web/z1pTXbIZmJ11/statistik-mwst-2024-de.xlsx"
+                }
+              },
+              {
+                "name": "ENERGIEVERSORGUNG",
+                "value": 1275.8,
+                "origin": {
+                  "kind": "official",
+                  "dataYear": 2024,
+                  "source": "ESTV, Die Mehrwertsteuer in der Schweiz 2024 (MWST-Statistik), Blatt «T 4.1»",
+                  "sourceUrl": "https://www.estv.admin.ch/dam/de/sd-web/z1pTXbIZmJ11/statistik-mwst-2024-de.xlsx"
+                }
+              },
+              {
+                "name": "VERKEHR UND LAGEREI",
+                "value": 1136.1,
+                "origin": {
+                  "kind": "official",
+                  "dataYear": 2024,
+                  "source": "ESTV, Die Mehrwertsteuer in der Schweiz 2024 (MWST-Statistik), Blatt «T 4.1»",
+                  "sourceUrl": "https://www.estv.admin.ch/dam/de/sd-web/z1pTXbIZmJ11/statistik-mwst-2024-de.xlsx"
+                }
+              },
+              {
+                "name": "GASTGEWERBE/BEHERBERGUNG UND GASTRONOMIE",
+                "value": 1087.0,
+                "origin": {
+                  "kind": "official",
+                  "dataYear": 2024,
+                  "source": "ESTV, Die Mehrwertsteuer in der Schweiz 2024 (MWST-Statistik), Blatt «T 4.1»",
+                  "sourceUrl": "https://www.estv.admin.ch/dam/de/sd-web/z1pTXbIZmJ11/statistik-mwst-2024-de.xlsx"
+                }
+              },
+              {
+                "name": "GRUNDSTÜCKS- UND WOHNUNGSWESEN",
+                "value": 749.2,
+                "origin": {
+                  "kind": "official",
+                  "dataYear": 2024,
+                  "source": "ESTV, Die Mehrwertsteuer in der Schweiz 2024 (MWST-Statistik), Blatt «T 4.1»",
+                  "sourceUrl": "https://www.estv.admin.ch/dam/de/sd-web/z1pTXbIZmJ11/statistik-mwst-2024-de.xlsx"
+                }
+              },
+              {
+                "name": "ERBRINGUNG VON SONSTIGEN DIENSTLEISTUNGEN",
+                "value": 402.5,
+                "origin": {
+                  "kind": "official",
+                  "dataYear": 2024,
+                  "source": "ESTV, Die Mehrwertsteuer in der Schweiz 2024 (MWST-Statistik), Blatt «T 4.1»",
+                  "sourceUrl": "https://www.estv.admin.ch/dam/de/sd-web/z1pTXbIZmJ11/statistik-mwst-2024-de.xlsx"
+                }
+              },
+              {
+                "name": "WASSERVERSORGUNG; ABWASSER- UND ABFALLENTSORGUNG UND BESEITIGUNG VON UMWELTVERSCHMUTZUNGEN",
+                "value": 289.4,
+                "origin": {
+                  "kind": "official",
+                  "dataYear": 2024,
+                  "source": "ESTV, Die Mehrwertsteuer in der Schweiz 2024 (MWST-Statistik), Blatt «T 4.1»",
+                  "sourceUrl": "https://www.estv.admin.ch/dam/de/sd-web/z1pTXbIZmJ11/statistik-mwst-2024-de.xlsx"
+                }
+              },
+              {
+                "name": "KUNST, UNTERHALTUNG UND ERHOLUNG",
+                "value": 284.4,
+                "origin": {
+                  "kind": "official",
+                  "dataYear": 2024,
+                  "source": "ESTV, Die Mehrwertsteuer in der Schweiz 2024 (MWST-Statistik), Blatt «T 4.1»",
+                  "sourceUrl": "https://www.estv.admin.ch/dam/de/sd-web/z1pTXbIZmJ11/statistik-mwst-2024-de.xlsx"
+                }
+              },
+              {
+                "name": "GESUNDHEITS- UND SOZIALWESEN",
+                "value": 224.8,
+                "origin": {
+                  "kind": "official",
+                  "dataYear": 2024,
+                  "source": "ESTV, Die Mehrwertsteuer in der Schweiz 2024 (MWST-Statistik), Blatt «T 4.1»",
+                  "sourceUrl": "https://www.estv.admin.ch/dam/de/sd-web/z1pTXbIZmJ11/statistik-mwst-2024-de.xlsx"
+                }
+              },
+              {
+                "name": "Übrige Branchen",
+                "value": 132.4,
+                "origin": {
+                  "kind": "official",
+                  "dataYear": 2024,
+                  "source": "ESTV, Die Mehrwertsteuer in der Schweiz 2024 (MWST-Statistik), Blatt «T 4.1»",
+                  "sourceUrl": "https://www.estv.admin.ch/dam/de/sd-web/z1pTXbIZmJ11/statistik-mwst-2024-de.xlsx"
+                }
+              },
+              {
+                "name": "ERZIEHUNG UND UNTERRICHT",
+                "value": 124.6,
+                "origin": {
+                  "kind": "official",
+                  "dataYear": 2024,
+                  "source": "ESTV, Die Mehrwertsteuer in der Schweiz 2024 (MWST-Statistik), Blatt «T 4.1»",
+                  "sourceUrl": "https://www.estv.admin.ch/dam/de/sd-web/z1pTXbIZmJ11/statistik-mwst-2024-de.xlsx"
+                }
+              },
+              {
+                "name": "LAND- UND FORSTWIRTSCHAFT, FISCHEREI",
+                "value": 111.8,
+                "origin": {
+                  "kind": "official",
+                  "dataYear": 2024,
+                  "source": "ESTV, Die Mehrwertsteuer in der Schweiz 2024 (MWST-Statistik), Blatt «T 4.1»",
+                  "sourceUrl": "https://www.estv.admin.ch/dam/de/sd-web/z1pTXbIZmJ11/statistik-mwst-2024-de.xlsx"
+                }
+              }
+            ]
           },
           {
             "name": "Übrige Verbrauchssteuern",

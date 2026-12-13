@@ -3,7 +3,8 @@
 
 Stdlib only (C-007), values in Mio. CHF (C-003). Implements FR-009 (Datenbuild),
 FR-010 (abgeleitetes Jahr), FR-011 (Summenprüfung), FR-012 (kuratierte
-Zweckbindungsregeln) und FR-013 (CSV-Stand prüfen).
+Zweckbindungsregeln), FR-013 (CSV-Stand prüfen) und FR-015 (Herkunft der
+Mehrwertsteuer nach NOGA-Abschnitten, ADR-0004).
 
 Der gezeigte Jahrgang wird aus der CSV **abgeleitet** (FR-010), nicht gepinnt:
 das letzte abgeschlossene Rechnungsjahr ist das jüngste Jahr, für das die CSV
@@ -68,6 +69,28 @@ FINANZBERICHT_URL = (
     "SR%20-%20Band%20Ib%20Finanzbericht%20DE.pdf"
 )
 BV_URL = "https://www.fedlex.admin.ch/eli/cc/1999/404/de"
+
+# FR-015/FR-009 (ADR-0004): dokumentierter Auszug der ESTV-MWST-Statistik 2024,
+# Blatt «T 4.1 – Gliederung nach Wirtschaftszweigen», Stufe Abschnitt, Spalte
+# Netto-Steuerforderung. Datenjahr 2024, Total 26'495.8 Mio. CHF; die Anteile
+# werden auf den MWST-Wert der Staatsrechnung skaliert (Summenkonsistenz).
+# Die vollständige Wertetabelle ist in docs/branchen.md dokumentiert (wird mit
+# Ticket #15 angelegt: Rohwerte und Bezugsdatum).
+MWST_SOURCE = (
+    "ESTV, Die Mehrwertsteuer in der Schweiz 2024 (MWST-Statistik), Blatt «T 4.1»"
+)
+MWST_SOURCE_URL = (
+    "https://www.estv.admin.ch/dam/de/sd-web/z1pTXbIZmJ11/statistik-mwst-2024-de.xlsx"
+)
+MWST_DATA_YEAR = 2024
+MWST_ANCHOR = "Mehrwertsteuer"
+MWST_OTHER = "Übrige Branchen"
+# FR-015: Branchen unter 100 Mio. CHF laufen als «Übrige Branchen» zusammen
+# (Analogon zur Fussnoten-Logik FR-012(d)).
+MWST_MIN_VALUE = 100.0
+# Anteilstabelle in Prozent; Toleranz der Pforte «Anteilssumme 100 %» in
+# Prozentpunkten (die kuratierten Anteile sind auf 6 Stellen gerundet).
+MWST_SHARE_TOLERANCE = 0.001
 
 
 def _rule(
@@ -545,8 +568,69 @@ FOOTNOTES = [
 ]
 
 
+# FR-015/FR-009 (ADR-0004): Anteile der Netto-Steuerforderung 2024 je
+# NOGA-Abschnitt in Prozent (Quelle MWST_SOURCE, Datenjahr MWST_DATA_YEAR).
+# Reihenfolge und Schreibweise wie im ESTV-Blatt «T 4.1»; die Kinder im Budget
+# sind Anteil × MWST-Wert der Staatsrechnung (Anteils-Skalierung).
+MWST_SECTIONS = [
+    {"name": "LAND- UND FORSTWIRTSCHAFT, FISCHEREI", "share": 0.404881},
+    {"name": "BERGBAU UND GEWINNUNG VON STEINEN UND ERDEN", "share": 0.208325},
+    {"name": "VERARBEITENDES GEWERBE/HERSTELLUNG VON WAREN", "share": 10.01226},
+    {"name": "ENERGIEVERSORGUNG", "share": 4.619534},
+    {
+        "name": (
+            "WASSERVERSORGUNG; ABWASSER- UND ABFALLENTSORGUNG UND BESEITIGUNG "
+            "VON UMWELTVERSCHMUTZUNGEN"
+        ),
+        "share": 1.047778,
+    },
+    {"name": "BAUGEWERBE/BAU", "share": 12.194082},
+    {
+        "name": "HANDEL; INSTANDHALTUNG UND REPARATUR VON MOTORFAHRZEUGE",
+        "share": 20.131587,
+    },
+    {"name": "VERKEHR UND LAGEREI", "share": 4.113577},
+    {"name": "GASTGEWERBE/BEHERBERGUNG UND GASTRONOMIE", "share": 3.935695},
+    {"name": "INFORMATION UND KOMMUNIKATION", "share": 10.442873},
+    {
+        "name": "ERBRINGUNG VON FINANZ- UND VERSICHERUNGSDIENSTLEISTUNGEN",
+        "share": 5.070839,
+    },
+    {"name": "GRUNDSTÜCKS- UND WOHNUNGSWESEN", "share": 2.712854},
+    {
+        "name": (
+            "ERBRINGUNG VON FREIBERUFLICHEN, WISSENSCHAFTLICHEN UND TECHNISCHEN "
+            "DIENSTLEISTUNGEN"
+        ),
+        "share": 13.781386,
+    },
+    {
+        "name": "ERBRINGUNG VON SONSTIGEN WIRTSCHAFTLICHEN DIENSTLEISTUNGEN",
+        "share": 7.301114,
+    },
+    {
+        "name": "ÖFFENTLICHE VERWALTUNG, VERTEIDIGUNG; SOZIALVERSICHERUNG",
+        "share": 0.266626,
+    },
+    {"name": "ERZIEHUNG UND UNTERRICHT", "share": 0.450992},
+    {"name": "GESUNDHEITS- UND SOZIALWESEN", "share": 0.813991},
+    {"name": "KUNST, UNTERHALTUNG UND ERHOLUNG", "share": 1.02972},
+    {"name": "ERBRINGUNG VON SONSTIGEN DIENSTLEISTUNGEN", "share": 1.457316},
+    {
+        "name": (
+            "PRIVATE HAUSHALTE MIT HAUSPERSONAL; HERSTELLUNG VON WAREN UND "
+            "ERBRINGUNG VON DIENSTLEISTUNGEN DURCH PRIVATE HAUSHALTE FÜR DEN "
+            "EIGENBEDARF OHNE AUSGEPRÄGTEN SCHWERPUNKT"
+        ),
+        "share": 0.0,
+    },
+    {"name": "EXTERRITORIALE ORGANISATIONEN UND KÖRPERSCHAFTEN", "share": 0.0},
+    {"name": "DIVERSES", "share": 0.004568},
+]
+
+
 class BuildError(RuntimeError):
-    """Harte Build-Prüfung fehlgeschlagen (FR-011/FR-012/FR-013)."""
+    """Harte Build-Prüfung fehlgeschlagen (FR-011/FR-012/FR-013/FR-015)."""
 
 
 def mio(chf):
@@ -557,6 +641,15 @@ def mio(chf):
 def tolerance(base):
     """FR-011: Toleranz max(1 Mio. CHF, 0,1 %) für einen Summenvergleich."""
     return max(ABS_TOLERANCE, abs(base) * REL_TOLERANCE)
+
+
+def require_sum(label, total, base):
+    """FR-011: Summe `total` muss den Basiswert `base` innerhalb der Toleranz treffen."""
+    limit = tolerance(base)
+    if abs(total - base) > limit:
+        raise BuildError(
+            f"{label}: Summe {total} ≠ {base} Mio. CHF (Toleranz {limit:.1f})"
+        )
 
 
 def load_chf_rows(csv_path):
@@ -790,6 +883,88 @@ def attach_earmarks(budget, rows):
     ]
 
 
+def mwst_origin():
+    """FR-015/NFR-002: Herkunfts-Angabe jedes MWST-Kindes."""
+    return {
+        "kind": "official",
+        "dataYear": MWST_DATA_YEAR,
+        "source": MWST_SOURCE,
+        "sourceUrl": MWST_SOURCE_URL,
+    }
+
+
+def build_mwst_children(base):
+    """FR-015 (ADR-0004): Anteile × MWST-Wert als origin-Kinder, kleine gemerged.
+
+    Harte Pforten: Anteilssumme 100 %, keine doppelten Abschnittsnamen,
+    Kinder-Summe = Steuerwert (FR-011), «Übrige Branchen» nicht als eigener
+    Abschnitt neben dem Sammel-Kind.
+    """
+    names = [section["name"] for section in MWST_SECTIONS]
+    duplicates = sorted({name for name in names if names.count(name) > 1})
+    if duplicates:
+        raise BuildError(f"MWST-Abschnitt «{duplicates[0]}» doppelt vorhanden")
+    share_total = round(sum(section["share"] for section in MWST_SECTIONS), 6)
+    if abs(share_total - 100.0) > MWST_SHARE_TOLERANCE:
+        raise BuildError(f"MWST-Anteile: Summe {share_total:g} % ≠ 100 %")
+
+    children = []
+    small = 0.0
+    small_count = 0
+    for section in MWST_SECTIONS:
+        value = round(section["share"] / 100 * base, 1)
+        if value < MWST_MIN_VALUE:
+            small = round(small + value, 1)
+            small_count += 1
+            continue
+        children.append(
+            {"name": section["name"], "value": value, "origin": mwst_origin()}
+        )
+    if small_count:
+        if any(child["name"] == MWST_OTHER for child in children):
+            raise BuildError(
+                f"MWST-Abschnitt «{MWST_OTHER}» ist als Sammel-Kind reserviert"
+            )
+        children.append({"name": MWST_OTHER, "value": small, "origin": mwst_origin()})
+
+    children.sort(key=lambda child: (-child["value"], child["name"]))
+    child_sum = round(sum(child["value"] for child in children), 1)
+    require_sum("MWST-Branchen (Kinder)", child_sum, base)
+    return children
+
+
+def attach_mwst_origins(budget):
+    """FR-015: MWST-Einnahme mit Herkunfts-Kindern und meta.origin versehen.
+
+    Eine leere Anteilstabelle bedeutet «kein dokumentierter Auszug» und lässt
+    den Baum unverändert (Test-Seam für den Vergleich mit/ohne Kinder).
+    """
+    if not MWST_SECTIONS:
+        return
+    matches = [
+        child
+        for group in budget["income"]["children"]
+        for child in group.get("children", [])
+        if child["name"] == MWST_ANCHOR
+    ]
+    if not matches:
+        raise BuildError(
+            f"Einnahme «{MWST_ANCHOR}» fehlt im Topic «{TOPIC_INCOME}» "
+            "(Skalierungsbasis der Herkunfts-Kinder)"
+        )
+    if len(matches) > 1:
+        raise BuildError(f"Einnahme «{MWST_ANCHOR}» doppelt im Topic «{TOPIC_INCOME}»")
+    node = matches[0]
+    node["children"] = build_mwst_children(node["value"])
+    budget["meta"]["origin"] = {
+        "mwst": {
+            "dataYear": MWST_DATA_YEAR,
+            "source": MWST_SOURCE,
+            "sourceUrl": MWST_SOURCE_URL,
+        }
+    }
+
+
 def build(csv_path, out_path):
     """CSV -> budget.js schreiben; gibt das Budget-Dict zurück."""
     rows = load_chf_rows(csv_path)
@@ -819,6 +994,7 @@ def build(csv_path, out_path):
         "income": income,
         "expenses": expenses,
     }
+    attach_mwst_origins(budget)
     attach_earmarks(budget, year_rows)
     budget["footnotes"] = FOOTNOTES
 

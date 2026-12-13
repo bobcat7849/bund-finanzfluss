@@ -3,8 +3,9 @@
 
 Stdlib only (C-007), values in Mio. CHF (C-003). Implements FR-009 (Datenbuild),
 FR-010 (abgeleitetes Jahr), FR-011 (Summenprüfung), FR-012 (kuratierte
-Zweckbindungsregeln), FR-013 (CSV-Stand prüfen) und FR-015 (Herkunft der
-Mehrwertsteuer nach NOGA-Abschnitten, ADR-0004).
+Zweckbindungsregeln), FR-013 (CSV-Stand prüfen), FR-015 (Herkunft der
+Mehrwertsteuer nach NOGA-Abschnitten) und FR-018 (geschätzte DBSt-Verteilung
+juristischer Personen, ADR-0004).
 
 Der gezeigte Jahrgang wird aus der CSV **abgeleitet** (FR-010), nicht gepinnt:
 das letzte abgeschlossene Rechnungsjahr ist das jüngste Jahr, für das die CSV
@@ -70,6 +71,10 @@ FINANZBERICHT_URL = (
 )
 BV_URL = "https://www.fedlex.admin.ch/eli/cc/1999/404/de"
 
+# FR-009: Quelle der CSV-Basiswerte (natürliche Personen der DBSt, Meta).
+EFV_SOURCE = "EFV, Bundesfinanzen – Gesamthaushalt (Open Government Data)"
+EFV_SOURCE_URL = "https://opendata.swiss/de/dataset/bundesfinanzen-gesamthaushalt"
+
 # FR-015/FR-009 (ADR-0004): dokumentierter Auszug der ESTV-MWST-Statistik 2024,
 # Blatt «T 4.1 – Gliederung nach Wirtschaftszweigen», Stufe Abschnitt, Spalte
 # Netto-Steuerforderung. Datenjahr 2024, Total 26'495.8 Mio. CHF; die Anteile
@@ -91,6 +96,24 @@ MWST_MIN_VALUE = 100.0
 # Anteilstabelle in Prozent; Toleranz der Pforte «Anteilssumme 100 %» in
 # Prozentpunkten (die kuratierten Anteile sind auf 6 Stellen gerundet).
 MWST_SHARE_TOLERANCE = 0.001
+
+# FR-018/FR-009 (ADR-0004): BFS-VGR-Produktionskonto «Produktionskonto nach
+# Branchen (aggregiert nach Abschnitten)», Bruttowertschöpfungs-Anteile 2024.
+# Die Tabelle je-d-04.02.03.02 gehört zum Diagramm gr-d-04.02.03.01-iwm
+# (Datenstand 25.08.2026); die Werte stehen in docs/branchen.md.
+DBST_SOURCE = (
+    "BFS, VGR-Produktionskonto nach Branchen (aggregiert nach Abschnitten), "
+    "Datenjahr 2024"
+)
+DBST_SOURCE_URL = "https://dam-api.bfs.admin.ch/hub/api/dam/assets/36813485/master"
+DBST_DATA_YEAR = 2024
+DBST_ANCHOR = "Direkte Bundessteuer und Ergänzungssteuer"
+DBST_NATURAL = "Direkte Bundessteuer natürliche Personen"
+DBST_LEGAL = "Direkte Bundessteuer juristische Personen"
+DBST_OTHER = "Übrige Branchen"
+# FR-015: Branchen unter 100 Mio. CHF laufen als «Übrige Branchen» zusammen.
+DBST_MIN_VALUE = 100.0
+DBST_SHARE_TOLERANCE = 0.001
 
 
 def _rule(
@@ -629,8 +652,68 @@ MWST_SECTIONS = [
 ]
 
 
+# FR-018/FR-009 (ADR-0004): Bruttowertschöpfungs-Anteile 2024 je NOGA-Abschnitt
+# in Prozent der totalen BWS (Quelle DBST_SOURCE, Datenjahr DBST_DATA_YEAR).
+# `share` ist der Rohanteil; Einträge mit `excluded` fallen aus dem Schlüssel
+# und die übrigen werden auf 100 % renormalisiert (Begründungen docs/branchen.md).
+DBST_KEY = [
+    {"name": "LANDWIRTSCHAFT, FORSTWIRTSCHAFT UND FISCHEREI", "share": 0.602112},
+    {"name": "BERGBAU UND GEWINNUNG VON STEINEN UND ERDEN", "share": 0.090958},
+    {
+        "name": "VERARBEITENDES GEWERBE/HERSTELLUNG VON WAREN",
+        "share": 19.507578,
+    },
+    {"name": "ENERGIEVERSORGUNG", "share": 1.671931},
+    {
+        "name": "WASSERVERSORGUNG, BESEITIGUNG VON UMWELTVERSCHMUTZUNGEN",
+        "share": 0.333243,
+    },
+    {"name": "BAUGEWERBE/BAU", "share": 4.582783},
+    {
+        "name": "HANDEL; INSTANDHALTUNG UND REPARATUR VON KRAFTFAHRZEUGEN",
+        "share": 14.990895,
+    },
+    {"name": "VERKEHR UND LAGEREI", "share": 3.670086},
+    {"name": "GASTGEWERBE UND BEHERBERGUNG", "share": 1.827602},
+    {"name": "INFORMATION UND KOMMUNIKATION", "share": 4.825067},
+    {
+        "name": "ERBRINGUNG VON FINANZ- UND VERSICHERUNGSDIENSTLEISTUNGEN",
+        "share": 8.654434,
+    },
+    {"name": "GRUNDSTÜCKS- UND WOHNUNGSWESEN", "share": 7.29165},
+    {
+        "name": (
+            "ERBRINGUNG VON FREIBERUFLICHEN, WISSENSCHAFTLICHEN UND TECHNISCHEN "
+            "DIENSTLEISTUNGEN"
+        ),
+        "share": 7.631308,
+    },
+    {
+        "name": "ERBRINGUNG VON SONSTIGEN WIRTSCHAFTLICHEN DIENSTLEISTUNGEN",
+        "share": 3.559842,
+    },
+    {
+        "name": "ÖFFENTLICHE VERWALTUNG",
+        "share": 6.553101,
+        "excluded": (
+            "Öffentliche Hand und Sozialversicherungen sind von der direkten "
+            "Bundessteuer befreit (DBG Art. 56); keine juristische Zahlerbasis."
+        ),
+    },
+    {"name": "ERZIEHUNG UND UNTERRICHT", "share": 4.243129},
+    {"name": "GESUNDHEITS- UND SOZIALWESEN", "share": 7.460698},
+    {"name": "KUNST, UNTERHALTUNG UND ERHOLUNG", "share": 0.914775},
+    {"name": "SONSTIGE DIENSTLEISTUNGEN", "share": 1.28508},
+    {
+        "name": "PRIVATE HAUSHALTE ALS ARBEITGEBER UND HERSTELLER VON WAREN",
+        "share": 0.303728,
+        "excluded": "Private Haushalte sind keine juristischen Steuerzahler.",
+    },
+]
+
+
 class BuildError(RuntimeError):
-    """Harte Build-Prüfung fehlgeschlagen (FR-011/FR-012/FR-013/FR-015)."""
+    """Harte Build-Prüfung fehlgeschlagen (FR-011/FR-012/FR-013/FR-015/FR-018)."""
 
 
 def mio(chf):
@@ -847,7 +930,9 @@ def attach_earmarks(budget, rows):
             band_by_child[key] = round(band_by_child.get(key, 0.0) + rule["amount"], 1)
         else:
             name = rule["expenseGroup"]
-            sonder_totals[name] = round(sonder_totals.get(name, 0.0) + rule["amount"], 1)
+            sonder_totals[name] = round(
+                sonder_totals.get(name, 0.0) + rule["amount"], 1
+            )
         values = dict(rule)
         values["baseValue"] = bases[rule["base"]]
         rules.append({field: values[field] for field in RULE_FIELDS})
@@ -905,8 +990,7 @@ def build_mwst_children(base):
     if duplicates:
         raise BuildError(f"MWST-Abschnitt «{duplicates[0]}» doppelt vorhanden")
     share_total = round(sum(section["share"] for section in MWST_SECTIONS), 6)
-    if abs(share_total - 100.0) > MWST_SHARE_TOLERANCE:
-        raise BuildError(f"MWST-Anteile: Summe {share_total:g} % ≠ 100 %")
+    check_share_total("MWST-Anteile", share_total, MWST_SHARE_TOLERANCE)
 
     children = []
     small = 0.0
@@ -956,12 +1040,133 @@ def attach_mwst_origins(budget):
         raise BuildError(f"Einnahme «{MWST_ANCHOR}» doppelt im Topic «{TOPIC_INCOME}»")
     node = matches[0]
     node["children"] = build_mwst_children(node["value"])
-    budget["meta"]["origin"] = {
-        "mwst": {
-            "dataYear": MWST_DATA_YEAR,
-            "source": MWST_SOURCE,
-            "sourceUrl": MWST_SOURCE_URL,
+    budget["meta"].setdefault("origin", {})["mwst"] = {
+        "dataYear": MWST_DATA_YEAR,
+        "source": MWST_SOURCE,
+        "sourceUrl": MWST_SOURCE_URL,
+    }
+
+
+def dbst_origin():
+    """FR-018/NFR-002: Herkunfts-Angabe jedes DBSt-Schätzungs-Kindes."""
+    return {
+        "kind": "estimate",
+        "dataYear": DBST_DATA_YEAR,
+        "source": DBST_SOURCE,
+        "sourceUrl": DBST_SOURCE_URL,
+    }
+
+
+def check_share_total(label, total, tolerance=DBST_SHARE_TOLERANCE):
+    """Summe muss 100 % ergeben (Toleranz in Prozentpunkten, FR-011-Analogon)."""
+    if abs(total - 100.0) > tolerance:
+        raise BuildError(f"{label}: Summe {total:g} % ≠ 100 %")
+
+
+def normalize_dbst_key():
+    """FR-018: ausgeschlossene Branchen entfernen, Rest auf 100 % renormalisieren."""
+    names = [entry["name"] for entry in DBST_KEY]
+    duplicates = sorted({name for name in names if names.count(name) > 1})
+    if duplicates:
+        raise BuildError(f"DBSt-Branche «{duplicates[0]}» doppelt vorhanden")
+    raw_total = round(sum(entry["share"] for entry in DBST_KEY), 6)
+    check_share_total("DBSt-Schlüssel (Rohanteile)", raw_total)
+
+    included = [entry for entry in DBST_KEY if not entry.get("excluded")]
+    if not included:
+        raise BuildError("DBSt-Schlüssel: keine Branche eingeschlossen")
+    included_total = sum(entry["share"] for entry in included)
+    if included_total <= 0:
+        raise BuildError("DBSt-Schlüssel: Summe der eingeschlossenen Anteile ist null")
+    normalized = [
+        {
+            "name": entry["name"],
+            "share": round(entry["share"] * 100 / included_total, 6),
         }
+        for entry in included
+    ]
+    normalized_total = round(sum(entry["share"] for entry in normalized), 6)
+    check_share_total("DBSt-Schlüssel (renormalisiert)", normalized_total)
+    return normalized
+
+
+def build_dbst_children(natural, legal, year):
+    """FR-015/FR-018: natürliche Personen offiziell, jur-Branchen als Schätzung.
+
+    Die natürliche-Personen-Herkunft ist eine offizielle CSV-Zeile und wird nie
+    gemergt; die jur-Branchen unter 100 Mio. CHF laufen als «Übrige Branchen»
+    zusammen. «Übrige Branchen» ist als eigener Branchenname reserviert.
+    """
+    children = [
+        {
+            "name": DBST_NATURAL,
+            "value": natural,
+            "origin": {
+                "kind": "official",
+                "dataYear": year,
+                "source": EFV_SOURCE,
+                "sourceUrl": EFV_SOURCE_URL,
+            },
+        }
+    ]
+    branches = []
+    small = 0.0
+    small_count = 0
+    for entry in normalize_dbst_key():
+        value = round(entry["share"] / 100 * legal, 1)
+        if value < DBST_MIN_VALUE:
+            small = round(small + value, 1)
+            small_count += 1
+            continue
+        branches.append(
+            {"name": entry["name"], "value": value, "origin": dbst_origin()}
+        )
+    if small_count:
+        if any(child["name"] == DBST_OTHER for child in branches):
+            raise BuildError(
+                f"DBSt-Branche «{DBST_OTHER}» ist als Sammel-Kind reserviert"
+            )
+        branches.append({"name": DBST_OTHER, "value": small, "origin": dbst_origin()})
+
+    branches.sort(key=lambda child: (-child["value"], child["name"]))
+    return children + branches
+
+
+def attach_dbst_origins(budget, rows):
+    """FR-015/FR-018: DBSt-Einnahme mit Herkunfts-Kindern und meta.origin.
+
+    Eine leere Schlüsseltabelle bedeutet «kein dokumentierter Auszug» und lässt
+    den Baum unverändert (Test-Seam für den Vergleich mit/ohne Kinder).
+    """
+    if not DBST_KEY:
+        return
+    matches = [
+        child
+        for group in budget["income"]["children"]
+        for child in group.get("children", [])
+        if child["name"] == DBST_ANCHOR
+    ]
+    if not matches:
+        raise BuildError(f"Einnahme «{DBST_ANCHOR}» fehlt im Topic «{TOPIC_INCOME}»")
+    if len(matches) > 1:
+        raise BuildError(f"Einnahme «{DBST_ANCHOR}» doppelt im Topic «{TOPIC_INCOME}»")
+    bases = collect_bases([row for row in rows if row["topic"] == TOPIC_INCOME])
+    for name in (DBST_NATURAL, DBST_LEGAL):
+        if name not in bases:
+            raise BuildError(
+                f"DBSt-Schlüssel: Basiszeile «{name}» fehlt im Topic «{TOPIC_INCOME}»"
+            )
+    node = matches[0]
+    node["children"] = build_dbst_children(
+        bases[DBST_NATURAL], bases[DBST_LEGAL], budget["meta"]["year"]
+    )
+    child_sum = round(sum(child["value"] for child in node["children"]), 1)
+    require_sum("DBSt-Herkunft (Kinder)", child_sum, node["value"])
+    budget["meta"].setdefault("origin", {})["dbst"] = {
+        "dataYear": DBST_DATA_YEAR,
+        "source": DBST_SOURCE,
+        "sourceUrl": DBST_SOURCE_URL,
+        "method": "Schätzung",
     }
 
 
@@ -982,8 +1187,8 @@ def build(csv_path, out_path):
         "meta": {
             "year": year,
             "label": f"Staatsrechnung {year}",
-            "source": "EFV, Bundesfinanzen – Gesamthaushalt (Open Government Data)",
-            "sourceUrl": "https://opendata.swiss/de/dataset/bundesfinanzen-gesamthaushalt",
+            "source": EFV_SOURCE,
+            "sourceUrl": EFV_SOURCE_URL,
             "unit": "Mio. CHF",
         },
         "totals": {
@@ -995,6 +1200,7 @@ def build(csv_path, out_path):
         "expenses": expenses,
     }
     attach_mwst_origins(budget)
+    attach_dbst_origins(budget, year_rows)
     attach_earmarks(budget, year_rows)
     budget["footnotes"] = FOOTNOTES
 

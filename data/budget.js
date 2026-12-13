@@ -11,6 +11,12 @@ const BUDGET = {
         "dataYear": 2024,
         "source": "ESTV, Die Mehrwertsteuer in der Schweiz 2024 (MWST-Statistik), Blatt «T 4.1»",
         "sourceUrl": "https://www.estv.admin.ch/dam/de/sd-web/z1pTXbIZmJ11/statistik-mwst-2024-de.xlsx"
+      },
+      "dbst": {
+        "dataYear": 2024,
+        "source": "BFS, VGR-Produktionskonto nach Branchen (aggregiert nach Abschnitten), Datenjahr 2024",
+        "sourceUrl": "https://dam-api.bfs.admin.ch/hub/api/dam/assets/36813485/master",
+        "method": "Schätzung"
       }
     }
   },
@@ -29,7 +35,189 @@ const BUDGET = {
         "children": [
           {
             "name": "Direkte Bundessteuer und Ergänzungssteuer",
-            "value": 32102.9
+            "value": 32102.9,
+            "children": [
+              {
+                "name": "Direkte Bundessteuer natürliche Personen",
+                "value": 14737.4,
+                "origin": {
+                  "kind": "official",
+                  "dataYear": 2025,
+                  "source": "EFV, Bundesfinanzen – Gesamthaushalt (Open Government Data)",
+                  "sourceUrl": "https://opendata.swiss/de/dataset/bundesfinanzen-gesamthaushalt"
+                }
+              },
+              {
+                "name": "VERARBEITENDES GEWERBE/HERSTELLUNG VON WAREN",
+                "value": 3637.0,
+                "origin": {
+                  "kind": "estimate",
+                  "dataYear": 2024,
+                  "source": "BFS, VGR-Produktionskonto nach Branchen (aggregiert nach Abschnitten), Datenjahr 2024",
+                  "sourceUrl": "https://dam-api.bfs.admin.ch/hub/api/dam/assets/36813485/master"
+                }
+              },
+              {
+                "name": "HANDEL; INSTANDHALTUNG UND REPARATUR VON KRAFTFAHRZEUGEN",
+                "value": 2794.9,
+                "origin": {
+                  "kind": "estimate",
+                  "dataYear": 2024,
+                  "source": "BFS, VGR-Produktionskonto nach Branchen (aggregiert nach Abschnitten), Datenjahr 2024",
+                  "sourceUrl": "https://dam-api.bfs.admin.ch/hub/api/dam/assets/36813485/master"
+                }
+              },
+              {
+                "name": "ERBRINGUNG VON FINANZ- UND VERSICHERUNGSDIENSTLEISTUNGEN",
+                "value": 1613.5,
+                "origin": {
+                  "kind": "estimate",
+                  "dataYear": 2024,
+                  "source": "BFS, VGR-Produktionskonto nach Branchen (aggregiert nach Abschnitten), Datenjahr 2024",
+                  "sourceUrl": "https://dam-api.bfs.admin.ch/hub/api/dam/assets/36813485/master"
+                }
+              },
+              {
+                "name": "ERBRINGUNG VON FREIBERUFLICHEN, WISSENSCHAFTLICHEN UND TECHNISCHEN DIENSTLEISTUNGEN",
+                "value": 1422.8,
+                "origin": {
+                  "kind": "estimate",
+                  "dataYear": 2024,
+                  "source": "BFS, VGR-Produktionskonto nach Branchen (aggregiert nach Abschnitten), Datenjahr 2024",
+                  "sourceUrl": "https://dam-api.bfs.admin.ch/hub/api/dam/assets/36813485/master"
+                }
+              },
+              {
+                "name": "GESUNDHEITS- UND SOZIALWESEN",
+                "value": 1391.0,
+                "origin": {
+                  "kind": "estimate",
+                  "dataYear": 2024,
+                  "source": "BFS, VGR-Produktionskonto nach Branchen (aggregiert nach Abschnitten), Datenjahr 2024",
+                  "sourceUrl": "https://dam-api.bfs.admin.ch/hub/api/dam/assets/36813485/master"
+                }
+              },
+              {
+                "name": "GRUNDSTÜCKS- UND WOHNUNGSWESEN",
+                "value": 1359.4,
+                "origin": {
+                  "kind": "estimate",
+                  "dataYear": 2024,
+                  "source": "BFS, VGR-Produktionskonto nach Branchen (aggregiert nach Abschnitten), Datenjahr 2024",
+                  "sourceUrl": "https://dam-api.bfs.admin.ch/hub/api/dam/assets/36813485/master"
+                }
+              },
+              {
+                "name": "INFORMATION UND KOMMUNIKATION",
+                "value": 899.6,
+                "origin": {
+                  "kind": "estimate",
+                  "dataYear": 2024,
+                  "source": "BFS, VGR-Produktionskonto nach Branchen (aggregiert nach Abschnitten), Datenjahr 2024",
+                  "sourceUrl": "https://dam-api.bfs.admin.ch/hub/api/dam/assets/36813485/master"
+                }
+              },
+              {
+                "name": "BAUGEWERBE/BAU",
+                "value": 854.4,
+                "origin": {
+                  "kind": "estimate",
+                  "dataYear": 2024,
+                  "source": "BFS, VGR-Produktionskonto nach Branchen (aggregiert nach Abschnitten), Datenjahr 2024",
+                  "sourceUrl": "https://dam-api.bfs.admin.ch/hub/api/dam/assets/36813485/master"
+                }
+              },
+              {
+                "name": "ERZIEHUNG UND UNTERRICHT",
+                "value": 791.1,
+                "origin": {
+                  "kind": "estimate",
+                  "dataYear": 2024,
+                  "source": "BFS, VGR-Produktionskonto nach Branchen (aggregiert nach Abschnitten), Datenjahr 2024",
+                  "sourceUrl": "https://dam-api.bfs.admin.ch/hub/api/dam/assets/36813485/master"
+                }
+              },
+              {
+                "name": "VERKEHR UND LAGEREI",
+                "value": 684.2,
+                "origin": {
+                  "kind": "estimate",
+                  "dataYear": 2024,
+                  "source": "BFS, VGR-Produktionskonto nach Branchen (aggregiert nach Abschnitten), Datenjahr 2024",
+                  "sourceUrl": "https://dam-api.bfs.admin.ch/hub/api/dam/assets/36813485/master"
+                }
+              },
+              {
+                "name": "ERBRINGUNG VON SONSTIGEN WIRTSCHAFTLICHEN DIENSTLEISTUNGEN",
+                "value": 663.7,
+                "origin": {
+                  "kind": "estimate",
+                  "dataYear": 2024,
+                  "source": "BFS, VGR-Produktionskonto nach Branchen (aggregiert nach Abschnitten), Datenjahr 2024",
+                  "sourceUrl": "https://dam-api.bfs.admin.ch/hub/api/dam/assets/36813485/master"
+                }
+              },
+              {
+                "name": "GASTGEWERBE UND BEHERBERGUNG",
+                "value": 340.7,
+                "origin": {
+                  "kind": "estimate",
+                  "dataYear": 2024,
+                  "source": "BFS, VGR-Produktionskonto nach Branchen (aggregiert nach Abschnitten), Datenjahr 2024",
+                  "sourceUrl": "https://dam-api.bfs.admin.ch/hub/api/dam/assets/36813485/master"
+                }
+              },
+              {
+                "name": "ENERGIEVERSORGUNG",
+                "value": 311.7,
+                "origin": {
+                  "kind": "estimate",
+                  "dataYear": 2024,
+                  "source": "BFS, VGR-Produktionskonto nach Branchen (aggregiert nach Abschnitten), Datenjahr 2024",
+                  "sourceUrl": "https://dam-api.bfs.admin.ch/hub/api/dam/assets/36813485/master"
+                }
+              },
+              {
+                "name": "SONSTIGE DIENSTLEISTUNGEN",
+                "value": 239.6,
+                "origin": {
+                  "kind": "estimate",
+                  "dataYear": 2024,
+                  "source": "BFS, VGR-Produktionskonto nach Branchen (aggregiert nach Abschnitten), Datenjahr 2024",
+                  "sourceUrl": "https://dam-api.bfs.admin.ch/hub/api/dam/assets/36813485/master"
+                }
+              },
+              {
+                "name": "KUNST, UNTERHALTUNG UND ERHOLUNG",
+                "value": 170.5,
+                "origin": {
+                  "kind": "estimate",
+                  "dataYear": 2024,
+                  "source": "BFS, VGR-Produktionskonto nach Branchen (aggregiert nach Abschnitten), Datenjahr 2024",
+                  "sourceUrl": "https://dam-api.bfs.admin.ch/hub/api/dam/assets/36813485/master"
+                }
+              },
+              {
+                "name": "LANDWIRTSCHAFT, FORSTWIRTSCHAFT UND FISCHEREI",
+                "value": 112.3,
+                "origin": {
+                  "kind": "estimate",
+                  "dataYear": 2024,
+                  "source": "BFS, VGR-Produktionskonto nach Branchen (aggregiert nach Abschnitten), Datenjahr 2024",
+                  "sourceUrl": "https://dam-api.bfs.admin.ch/hub/api/dam/assets/36813485/master"
+                }
+              },
+              {
+                "name": "Übrige Branchen",
+                "value": 79.1,
+                "origin": {
+                  "kind": "estimate",
+                  "dataYear": 2024,
+                  "source": "BFS, VGR-Produktionskonto nach Branchen (aggregiert nach Abschnitten), Datenjahr 2024",
+                  "sourceUrl": "https://dam-api.bfs.admin.ch/hub/api/dam/assets/36813485/master"
+                }
+              }
+            ]
           },
           {
             "name": "Mehrwertsteuer",

@@ -79,12 +79,14 @@ class TestMwstOrigins(MwstBuildCase):
         values = {child["name"]: child["value"] for child in node["children"]}
         self.assertEqual(
             values,
-            {"Baugewerbe": 12000.0, "Handel": 5000.0, "Industrie": 2000.0,
-             "Rest": 1000.0},
+            {
+                "Baugewerbe": 12000.0,
+                "Handel": 5000.0,
+                "Industrie": 2000.0,
+                "Rest": 1000.0,
+            },
         )
-        self.assertEqual(
-            round(sum(values.values()), 1), node["value"]
-        )
+        self.assertEqual(round(sum(values.values()), 1), node["value"])
         self.assertEqual(
             [child["name"] for child in node["children"]],
             ["Baugewerbe", "Handel", "Industrie", "Rest"],
@@ -211,16 +213,23 @@ class TestMwstOrigins(MwstBuildCase):
         self.assertEqual(first.read_bytes(), second.read_bytes())
 
     def test_tc_m7_tree_level_unchanged(self):
-        with_origins = self.build(SECTIONS)
-        without = self.build([])
+        # DBSt-Herkunft hier ausblenden, damit nur der MWST-Seam wirkt.
+        with mock.patch.object(build_data, "DBST_KEY", []):
+            with_origins = self.build(SECTIONS)
+            without = self.build([])
         self.assertEqual(with_origins["totals"], without["totals"])
         self.assertNotIn("origin", without["meta"])
 
         def shape(budget):
             return [
-                (group["name"], group["value"],
-                 [(child["name"], child["value"])
-                  for child in group.get("children", [])])
+                (
+                    group["name"],
+                    group["value"],
+                    [
+                        (child["name"], child["value"])
+                        for child in group.get("children", [])
+                    ],
+                )
                 for group in budget["income"]["children"]
             ]
 

@@ -146,6 +146,28 @@ export function describeChrome(budget, strings = STRINGS) {
 }
 
 /**
+ * Herkunfts-Hinweis `#origin-note` (FR-015, NFR-002/005): sichtbar nur im
+ * Einnahmen-Fokus mit Herkunfts-Kindern und vorhandenen meta.origin-Daten.
+ * Liefert Text und Sichtbarkeit ohne DOM-Zugriff.
+ * @param {Record<string, any> | null | undefined} origin `meta.origin` des Budgets
+ * @param {{side: "income"|"expense", name: string} | null} focus
+ * @param {boolean} [hasOrigins] enthält das aktuelle View-Modell Herkunfts-Knoten?
+ * @param {typeof STRINGS} [strings]
+ * @returns {{text: string, hidden: boolean}}
+ */
+export function describeOriginNote(origin, focus, hasOrigins = false, strings = STRINGS) {
+  const mwst = origin && origin.mwst ? origin.mwst : null;
+  const dbst = origin && origin.dbst ? origin.dbst : null;
+  const visible = Boolean(
+    focus && focus.side === "income" && hasOrigins && mwst && dbst,
+  );
+  return {
+    hidden: !visible,
+    text: visible ? strings.originNote(mwst.dataYear, dbst.dataYear) : "",
+  };
+}
+
+/**
  * Brotkrumen-Leiste und Zurück-Schaltfläche für einen Fokus-Zustand (FR-006).
  * @param {{side: "income"|"expense", name: string, value?: number, total?: number} | null} focus
  * @param {typeof STRINGS} [strings]
@@ -302,6 +324,7 @@ export function boot(
     wrap: byId("chart-wrap"),
     tip: byId("chart-tip"),
     sourceLine: byId("foot-source"),
+    originNote: byId("origin-note"),
     fallback: byId("chart-fallback"),
   };
 
@@ -333,6 +356,17 @@ export function boot(
       elements.notes.hidden = notesHiddenBeforeFocus;
     }
     model = buildModel(view, state);
+    const hasOrigins = Boolean(
+      model && Array.isArray(model.nodes) && model.nodes.some((node) => node.origin),
+    );
+    const originNote = describeOriginNote(
+      budget.meta && budget.meta.origin,
+      state,
+      hasOrigins,
+      strings,
+    );
+    write(elements.originNote, originNote.text);
+    toggle(elements.originNote, originNote.hidden);
     if (labels) labels.update(model);
     if (chart) chart.render(model);
   });

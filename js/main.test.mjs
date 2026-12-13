@@ -14,6 +14,7 @@ import {
   describeFocus,
   describeLegend,
   describeNotes,
+  describeOriginNote,
 } from "./main.js";
 import { STRINGS } from "./strings.js";
 import { bandTooltip } from "./tooltips.js";
@@ -93,6 +94,41 @@ test("TC-7.1/7.3 (FR-006, FR-007) Brotkrume und Hinweis je Modus", () => {
   // Ohne Betrag/Total bleibt die Ausschnitt-Angabe weg (keine erfundenen Werte).
   const bare = describeFocus({ side: "expense", name: "Verkehr" });
   assert.equal(bare.crumb, "Ausgaben › Verkehr");
+});
+
+test("TC-U4 (FR-015) Herkunfts-Hinweis: Text und Sichtbarkeit ohne DOM", () => {
+  const origin = {
+    mwst: { dataYear: 2024, source: "ESTV-MWST-Statistik", sourceUrl: "https://example.org/estv" },
+    dbst: {
+      dataYear: 2024,
+      source: "BFS-VGR-Produktionskonto",
+      sourceUrl: "https://example.org/bfs",
+      method: "Schätzung",
+    },
+  };
+  const income = { side: "income", name: "Mehrwertsteuer" };
+
+  const visible = describeOriginNote(origin, income, true);
+  assert.equal(visible.hidden, false);
+  assert.equal(visible.text, STRINGS.originNote(2024, 2024));
+  assert.match(visible.text, /ESTV-MWST-Statistik/);
+  assert.match(visible.text, /BFS-VGR-Produktionskonto/);
+  assert.match(visible.text, /Schätzung/);
+  assert.match(visible.text, /Datenjahr 2024/);
+
+  // Übersicht, Ausgaben-Fokus, Einnahme ohne Herkunft, fehlende Daten: verborgen.
+  assert.equal(describeOriginNote(origin, null, true).hidden, true);
+  assert.equal(
+    describeOriginNote(origin, { side: "expense", name: "Verkehr" }, true).hidden,
+    true,
+  );
+  assert.equal(
+    describeOriginNote(origin, { side: "income", name: "Tabaksteuer" }, false).hidden,
+    true,
+  );
+  // undefined (Fallback/Ausgaben-Fokus) und null verhalten sich gleich.
+  assert.equal(describeOriginNote(undefined, income, true).hidden, true);
+  assert.equal(describeOriginNote(null, income, true).hidden, true);
 });
 
 /** Fixture-BUDGET mit zwei Bändern (5 + 10), Einnahmen 100 (TC-8.1). */

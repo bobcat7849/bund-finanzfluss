@@ -7,6 +7,7 @@
  */
 import test from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 
 import {
   LABEL_STEP,
@@ -20,6 +21,7 @@ import {
   stackLabels,
 } from "./labels.js";
 import { bandTooltip, esc, nodeTooltip } from "./tooltips.js";
+import { STRINGS } from "./strings.js";
 
 function rule(overrides = {}) {
   return {
@@ -215,6 +217,23 @@ test("FR-003 (FR-012c) je Band-Fluss ein Label, eigene Kante trotz gleicher Quel
   assert.match(labelText(auto), /^Nationalstrassen \(Automob/);
   assert.ok(!labelText(auto).startsWith("Verkehr"));
   assert.equal(labelText({ name: "AHV (MWST)", amount: "4.7 Mrd." }), "AHV (MWST) 4.7 Mrd.");
+});
+
+test("TC-U1 (FR-015) ≈-Marker nur auf Schätzungs-Labels", () => {
+  const marker = STRINGS.estimate.marker;
+  assert.equal(
+    labelText({ name: "HANDEL", amount: "18.0 Mio.", estimate: true }),
+    `${marker} HANDEL 18.0 Mio.`,
+  );
+  assert.equal(
+    labelText({ name: "BAU", amount: "12.0 Mio.", estimate: false }),
+    "BAU 12.0 Mio.",
+  );
+  assert.equal(labelText({ name: "LAND", amount: "1.0 Mio." }), "LAND 1.0 Mio.");
+
+  // Der Marker-Wortlaut lebt ausschliesslich in js/strings.js (TC-U7).
+  const source = readFileSync(new URL("./labels.js", import.meta.url), "utf8");
+  assert.ok(!source.includes(marker), "labels.js enthält den Marker als Literal");
 });
 
 test("FR-003 rechte Ausgaben-Pills: linksbündig an der rechten Knotenkante, im Wrapper", () => {

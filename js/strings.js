@@ -6,8 +6,10 @@
  */
 import { group, mio, percent } from "./format.js";
 
-const SOURCE_CITATION = "EFV, Bundesfinanzen – Gesamthaushalt";
+const SOURCE_CITATION =
+  "EFV, Bundesfinanzen – Gesamthaushalt · ESTV-MWST-Statistik · BFS-VGR-Produktionskonto";
 const UNIT = "Mio. CHF";
+const ESTIMATE_MARKER = "≈";
 
 const SIDE_NAMES = Object.freeze({
   income: "Einnahmen",
@@ -72,6 +74,17 @@ export const STRINGS = Object.freeze({
   hint: "Klick auf eine Einnahme oder Ausgabe = Fokus",
   hintFocus: "Klick auf den Knoten = zurück",
 
+  /** Marker für Schätzungs-Bezeichnungen (FR-015/FR-018, ADR-0004). */
+  estimate: Object.freeze({ marker: ESTIMATE_MARKER }),
+
+  /**
+   * Hinweiszeile `#origin-note` im Einnahmen-Fokus (FR-015, NFR-002/005).
+   * @param {number|string} mwstYear
+   * @param {number|string} dbstYear
+   */
+  originNote: (mwstYear, dbstYear) =>
+    `Herkunft: MWST-Branchen aus der ESTV-MWST-Statistik (Datenjahr ${mwstYear}); DBSt juristischer Personen als Schätzung aus dem BFS-VGR-Produktionskonto (Datenjahr ${dbstYear}). Schätzungs-Branchen sind mit ${ESTIMATE_MARKER} markiert.`,
+
   /**
    * Legende der Zweckbindungen mit Gesamtbetrag und Anteil (FR-005).
    * @param {number} total
@@ -108,6 +121,14 @@ export const STRINGS = Object.freeze({
       `${base} ${mio(value)}${Number.isFinite(baseValue) ? ` (${percent(value, baseValue)})` : ""} · ${ruleText}`,
     source: "Quelle",
     legal: "Rechtsgrund",
+    /** Herkunft eines offiziellen Kindes (FR-015, NFR-002). */
+    originOfficial: (source, year) =>
+      String(source).includes(String(year)) ? `${source}` : `${source} · Datenjahr ${year}`,
+    /** Herkunft eines Schätzungs-Kindes (FR-018, ADR-0004). */
+    originEstimate: (source, year) =>
+      `Schätzung – ${
+        String(source).includes(String(year)) ? source : `${source} · Datenjahr ${year}`
+      }`,
     openness: (open, controlTotal, components) =>
       `Offen ausgewiesen: ${mio(open)} (Kontrolltotal ${mio(controlTotal)}, dargestellt ${mio(components)}; nicht weggebucht)`,
     link: (source, target) => `${source} → ${target}`,

@@ -52,6 +52,8 @@ Kontrast (gemessen, WCAG 2.1 AA):
 | Tooltip weiss auf `#0d1f26` (auch `tip__muted`/`tip__small`) | 10.64:1 |
 | Bernstein-Band auf Chart-Fläche (Deckkraft 1,0) | 6.15:1 |
 | Bernstein-Band auf grauem Fluss `--flow` (Deckkraft 1,0) | 3.57:1 |
+| Schätzungs-Fluss `--estimate-flow` auf Chart-Fläche (Deckkraft 1,0) | 6.85:1 |
+| Schätzungs-Fluss `--estimate-flow` auf grauem Fluss `--flow` (Deckkraft 1,0) | 3.97:1 |
 
 Manueller Gerätepass vor dem Launch (nicht CI-fähig, braucht Safari/WebKit und echte Geräte; ohne Safari-Zugang als `needs-human` melden):
 

@@ -50,6 +50,10 @@
  * @property {number} amount Summe der Regeln (Mio. CHF)
  * @property {Array<Object>} rules die kuratierten Regeln (mit source/legal)
  *
+ * @typedef {Object} ModelOrigin
+ * @property {{dataYear: number, source: string, sourceUrl: string}} mwst
+ * @property {{dataYear: number, source: string, sourceUrl: string, method?: string}} dbst
+ *
  * @typedef {Object} ModelLabel
  * @property {"income"|"expense"|"band"|"residual"|"focus"|"summary"|"sonderrechnung"} kind
  * @property {string} name

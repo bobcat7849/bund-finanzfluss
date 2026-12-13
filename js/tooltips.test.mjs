@@ -50,6 +50,39 @@ test("Rider #5: note wird maskiert, nie als Markup eingesetzt", () => {
   assert.match(html, /&lt;img src=x onerror=&quot;alert\(1\)&quot;&gt;/);
 });
 
+test("TC-U2 (FR-015) Herkunfts-Tooltip: Quelle, Jahr, Schätzungsvermerk, Escaping", () => {
+  const official = nodeTooltip({
+    name: "HANDEL",
+    kind: "income",
+    value: 18,
+    total: 100,
+    origin: {
+      kind: "official",
+      dataYear: 2024,
+      source: 'ESTV & <MWST> "T 4.1"',
+      sourceUrl: "https://example.org/estv",
+    },
+  });
+  assert.ok(official.includes("ESTV &amp; &lt;MWST&gt; &quot;T 4.1&quot;"));
+  assert.match(official, /Datenjahr 2024/);
+  assert.ok(!official.includes("Schätzung –"), "offizielle Herkunft ohne Schätzungsvermerk");
+
+  const estimate = nodeTooltip({
+    name: "BAU",
+    kind: "income",
+    value: 12,
+    total: 100,
+    origin: {
+      kind: "estimate",
+      dataYear: 2024,
+      source: "BFS, VGR-Produktionskonto",
+      sourceUrl: "https://example.org/bfs",
+    },
+  });
+  assert.match(estimate, /Schätzung – BFS, VGR-Produktionskonto/);
+  assert.match(estimate, /Datenjahr 2024/);
+});
+
 test("FR-004: Quelle und Rechtsgrund sind verlinkte https-Angaben", () => {
   const rules = [
     rule(),

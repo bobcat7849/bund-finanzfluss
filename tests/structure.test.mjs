@@ -12,6 +12,8 @@ import { existsSync, readFileSync } from "node:fs";
 import { boot, readBudget } from "../js/main.js";
 import { nodeTooltipData } from "../js/labels.js";
 import { nodeTooltip } from "../js/tooltips.js";
+import { PALETTE } from "../js/chart.js";
+import { STRINGS } from "../js/strings.js";
 
 function read(path) {
   return readFileSync(new URL(path, import.meta.url), "utf8");
@@ -103,7 +105,7 @@ test("TC-2.2 (FR-002/NFR-005) Boot füllt Kopfzahlen, Legende, Fusszeile, Fallba
   assert.equal(nodes.get("eyebrow").textContent, "Bundesfinanzen · Staatsrechnung 2025");
   assert.equal(
     nodes.get("foot-source").textContent,
-    "Quelle: EFV, Bundesfinanzen – Gesamthaushalt · Staatsrechnung 2025 · Werte in Mio. CHF",
+    "Quelle: EFV, Bundesfinanzen – Gesamthaushalt · ESTV-MWST-Statistik · BFS-VGR-Produktionskonto · Staatsrechnung 2025 · Werte in Mio. CHF",
   );
   assert.ok(
     nodes.get("legend-text").textContent.includes("24'736.7 Mio. CHF (28.2 % der Einnahmen)"),
@@ -140,4 +142,155 @@ test("FR-004 Anteils-Wortlaut je Seitenart — Bund behauptet nie «der Einnahme
   assert.match(bund, /Ausgaben 90\.0 Mio\. CHF/);
   assert.match(bund, /davon zweckgebunden 30\.0 Mio\. CHF/);
   assert.ok(!bund.includes("der Einnahmen"));
+});
+
+/** Fixture-Budget mit Herkunfts-Kindern unter der MWST (TC-U3). */
+function originBudget() {
+  return {
+    meta: {
+      year: 2025,
+      label: "Staatsrechnung 2025",
+      unit: "Mio. CHF",
+      origin: {
+        mwst: {
+          dataYear: 2024,
+          source: "ESTV-MWST-Statistik",
+          sourceUrl: "https://example.org/estv",
+        },
+        dbst: {
+          dataYear: 2024,
+          source: "BFS-VGR-Produktionskonto",
+          sourceUrl: "https://example.org/bfs",
+          method: "Schätzung",
+        },
+      },
+    },
+    totals: { income: 100, expenses: 100, saldo: 0 },
+    income: {
+      name: "Einnahmen",
+      total: 100,
+      children: [
+        {
+          name: "Fiskaleinnahmen",
+          value: 100,
+          children: [
+            {
+              name: "Mehrwertsteuer",
+              value: 60,
+              children: [
+                {
+                  name: "HANDEL",
+                  value: 60,
+                  origin: {
+                    kind: "official",
+                    dataYear: 2024,
+                    source: "ESTV-MWST-Statistik",
+                    sourceUrl: "https://example.org/estv",
+                  },
+                },
+              ],
+            },
+            { name: "Tabaksteuer", value: 40 },
+          ],
+        },
+      ],
+    },
+    expenses: {
+      name: "Ausgaben",
+      total: 100,
+      children: [
+        {
+          name: "Soziale Wohlfahrt",
+          value: 100,
+          children: [{ name: "Altersversicherung", value: 100 }],
+        },
+      ],
+    },
+    earmarks: [],
+  };
+}
+
+test("TC-U3 (FR-015) #origin-note: Struktur und Sichtbarkeit im Fokus", () => {
+  const tag = (HTML.match(/<p[^>]*id="origin-note"[^>]*>/) || [])[0];
+  assert.ok(tag, "#origin-note fehlt");
+  assert.ok(tag.includes("hidden"), "Hinweis startet verborgen");
+  assert.ok(
+    HTML.indexOf('id="origin-note"') > HTML.indexOf('id="chart-wrap"'),
+    "Hinweis steht nach dem Chart",
+  );
+  assert.ok(read("../css/sankey.css").includes(".origin-note"));
+
+  const { doc, nodes } = docStub(undefined);
+  const result = boot(doc, originBudget());
+  const note = nodes.get("origin-note");
+  assert.equal(note.hidden, true, "Übersicht zeigt keinen Hinweis");
+
+  result.focus.enter("income", "Mehrwertsteuer", { value: 60, total: 100 });
+  assert.equal(note.hidden, false, "Einnahmen-Fokus mit Herkunft zeigt den Hinweis");
+  assert.match(note.textContent, /ESTV-MWST-Statistik/);
+  assert.match(note.textContent, /BFS-VGR-Produktionskonto/);
+  assert.match(note.textContent, /Datenjahr 2024/);
+  assert.match(note.textContent, /Schätzung/);
+
+  result.focus.leave();
+  assert.equal(note.hidden, true, "Rückkehr zur Übersicht verbirgt den Hinweis");
+
+  result.focus.enter("expense", "Soziale Wohlfahrt", { value: 100, total: 100 });
+  assert.equal(note.hidden, true, "Ausgaben-Fokus zeigt keinen Hinweis");
+
+  result.focus.leave();
+  result.focus.enter("income", "Tabaksteuer", { value: 40, total: 100 });
+  assert.equal(note.hidden, true, "Einnahme ohne Herkunft zeigt keinen Hinweis");
+});
+
+function channel(value) {
+  const c = value / 255;
+  return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+}
+
+function luminance(hex) {
+  const n = hex.replace("#", "");
+  return (
+    0.2126 * channel(parseInt(n.slice(0, 2), 16)) +
+    0.7152 * channel(parseInt(n.slice(2, 4), 16)) +
+    0.0722 * channel(parseInt(n.slice(4, 6), 16))
+  );
+}
+
+function contrast(a, b) {
+  const [hi, lo] = [luminance(a), luminance(b)].sort((x, y) => y - x);
+  return (hi + 0.05) / (lo + 0.05);
+}
+
+test("TC-U5 (NFR-006) Schätzungs-Token: PALETTE, Kontrast, README-Tabelle", () => {
+  const css = read("../css/base.css");
+  const token = (css.match(/--estimate-flow:\s*(#[0-9a-f]{6})/) || [])[1];
+  assert.ok(token, "--estimate-flow fehlt");
+  assert.equal(PALETTE.estimate, token, "PALETTE und CSS-Token weichen ab");
+  assert.ok(contrast(token, "#ffffff") >= 3, "Kontrast gegen Chart-Fläche < 3:1");
+  assert.ok(contrast(token, "#b9c8cb") >= 3, "Kontrast gegen Fluss-Grau < 3:1");
+  assert.match(read("../README.md"), /\| Schätzungs-Fluss `--estimate-flow` auf Chart-Fläche/);
+  assert.match(read("../README.md"), /\| Schätzungs-Fluss `--estimate-flow` auf grauem Fluss/);
+});
+
+test("TC-U6 (FR-015/C-008) Quellenzeile nennt EFV, ESTV und BFS", () => {
+  const fallback = (HTML.match(/<p id="foot-source">([^<]*)<\/p>/) || [])[1] || "";
+  for (const name of ["EFV", "ESTV", "BFS"]) {
+    assert.ok(fallback.includes(name), `#foot-source nennt ${name} nicht`);
+  }
+  const line = STRINGS.sourceLine("Staatsrechnung 2025", "Mio. CHF");
+  for (const name of ["EFV", "ESTV", "BFS"]) {
+    assert.ok(line.includes(name), `sourceLine nennt ${name} nicht`);
+  }
+  assert.ok(fallback.includes("2024"), "#foot-source nennt den Datenstand nicht");
+});
+
+test("TC-U7 (FR-015) UI-Literale nur in js/strings.js", () => {
+  const literals = [STRINGS.estimate.marker, "Herkunft:", "Datenjahr", "Schätzung –"];
+  for (const file of ["../js/labels.js", "../js/tooltips.js", "../js/main.js", "../js/chart.js"]) {
+    const source = read(file);
+    for (const literal of literals) {
+      assert.ok(!source.includes(literal), `${file} enthält «${literal}»`);
+    }
+  }
 });

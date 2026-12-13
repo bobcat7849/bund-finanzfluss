@@ -665,7 +665,6 @@ test("TC-J9 (FR-015) meta.origin im View-Modell", () => {
   assert.equal(buildIncomeFocus(budgetFixture(), "Mehrwertsteuer").origin, null);
 });
 
-
 test("FR-003 Ausnahme: vollgebundene Einnahme wird eine Bezeichnung, ihr Band entfällt", () => {
   const model = buildModel(budgetWithLabelExceptions());
   const merged = model.labels.filter((label) => label.kind === "income" && label.merged);

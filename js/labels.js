@@ -113,16 +113,19 @@ export function stackLabels(entries, options = {}) {
 /**
  * Anzeigetext einer Bezeichnung: Name plus kompakter Betrag. Band-Bezeichnungen
  * tragen den Zweck in `name`; der Zielname dient nur dem Tooltip (FR-003/FR-012c).
- * @param {{name?: string, target?: string, amount?: string}} label
+ * Schätzungs-Bezeichnungen erhalten den Marker aus strings.js (FR-015).
+ * @param {{name?: string, target?: string, amount?: string, estimate?: boolean}} label
  * @param {boolean} [narrow]
+ * @param {typeof STRINGS} [strings]
  * @returns {string}
  */
-export function labelText(label, narrow = false) {
+export function labelText(label, narrow = false, strings = STRINGS) {
   if (!label) return "";
   const name = truncate(label.name || label.target || "", narrow ? 14 : 26);
+  const marker = label.estimate ? `${strings.estimate.marker} ` : "";
   const value =
     typeof label.amount === "number" ? amount(label.amount) : (label.amount || "");
-  return `${name} ${value}`.trim();
+  return `${marker}${name} ${value}`.trim();
 }
 
 /**
@@ -225,6 +228,7 @@ export function nodeTooltipData(model, node) {
     kind: node.kind,
     note: node.note || "",
   };
+  if (node.origin) payload.origin = node.origin;
 
   if (node.kind === "bund") {
     payload.income = totals.income;
@@ -570,7 +574,7 @@ export function createLabels(options) {
         span.className = labelClassName(entry.label);
         span.dataset.kind = "band";
         span.dataset.name = entry.label.name || entry.label.target || "";
-        span.textContent = labelText(entry.label, narrow);
+        span.textContent = labelText(entry.label, narrow, strings);
         const html = bandLabelTooltip(model, entry.label, strings);
         wire(span, html, null);
       } else {
@@ -584,7 +588,7 @@ export function createLabels(options) {
           (action && action.type === "enter" ? " label--action" : "");
         const main = doc.createElement("span");
         main.className = "label__main";
-        main.textContent = labelText(entry.label, narrow);
+        main.textContent = labelText(entry.label, narrow, strings);
         span.appendChild(main);
         const html = entry.label.merged
           ? mergedLabelTooltip(model, entry.label, strings)
@@ -613,7 +617,7 @@ export function createLabels(options) {
       span.className =
         labelClassName(entry.label) +
         (action && action.type === "enter" ? " label--action" : "");
-      span.textContent = labelText(entry.label, narrow);
+      span.textContent = labelText(entry.label, narrow, strings);
       span.style.top = `${entry.y}px`;
       span.style.maxWidth = `${pillMax}px`;
       const html = nodeTooltip(nodeTooltipData(model, entry.node), strings);
@@ -640,7 +644,7 @@ export function createLabels(options) {
       span.dataset.name = entry.label.name || "";
       span.className =
         labelClassName(entry.label) + (action ? " label--action" : "");
-      span.textContent = labelText(entry.label, narrow);
+      span.textContent = labelText(entry.label, narrow, strings);
       span.style.left = `${entry.position.x + entry.position.layout.dx / 2}px`;
       span.style.top = `${entry.position.layout.y + layout.info.y - LABEL_MARGIN}px`;
       span.style.maxWidth = narrow ? "80%" : "260px";

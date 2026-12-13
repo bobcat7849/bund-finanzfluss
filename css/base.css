@@ -13,6 +13,9 @@
   --earmark: #7c5104;
   --earmark-band: #8a5602;
   --earmark-band-light: #a56803;
+  /* Schätzungs-Flüsse (FR-015/FR-018, NFR-006): 6.85:1 auf Chart-Fläche
+     #ffffff, 3.97:1 auf grauem Fluss --flow (WCAG 2.1 AA, >= 3:1). */
+  --estimate-flow: #6a4c93;
   --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif;
 }
 

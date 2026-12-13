@@ -132,9 +132,29 @@ export function bandRulesTooltip(band, strings = STRINGS) {
 }
 
 /**
+ * Herkunftszeile eines Knotens oder Labels (FR-015): Quelle und Jahr;
+ * Schätzungen zusätzlich mit Vermerk aus strings.js. Maskiert die Quelle.
+ * @param {Record<string, any>} origin
+ * @param {typeof STRINGS} strings
+ * @returns {string}
+ */
+function originLine(origin, strings) {
+  if (!origin) return "";
+  const source = origin.source ? String(origin.source) : "";
+  const year = Number.isFinite(origin.dataYear) ? origin.dataYear : "";
+  if (!source && !year) return "";
+  const text =
+    origin.kind === "estimate"
+      ? strings.tooltip.originEstimate(source, year)
+      : strings.tooltip.originOfficial(source, year);
+  return small(esc(text));
+}
+
+/**
  * Tooltip eines Knotens: Name, Betrag, Anteil am Seiten-Total; bei gebundenen
  * Einnahmen zusätzlich Zweckbindung, Betrag, Quelle und Rechtsgrund (FR-004).
- * Sonderrechnungen zeigen keinen Anteil am Seiten-Total.
+ * Sonderrechnungen zeigen keinen Anteil am Seiten-Total. Herkunfts-Knoten
+ * nennen Quelle und Jahr (FR-015).
  * @param {Record<string, any>} node
  * @param {typeof STRINGS} [strings]
  * @returns {string}
@@ -152,6 +172,8 @@ export function nodeTooltip(node, strings = STRINGS) {
     }
   }
 
+  const origin = originLine(node.origin, strings);
+  if (origin) lines.push(origin);
   if (node.kind === "bund" && Number.isFinite(node.income)) {
     lines.push(muted(strings.tooltip.bund(node.income, node.expenses, node.earmarked)));
     lines.push(muted(strings.tooltip.back));

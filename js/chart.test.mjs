@@ -621,6 +621,35 @@ test("TC-J5 (FR-015) Herkunfts-Knoten im Fokus ohne Einstieg", () => {
   );
 });
 
+test("TC-U5 (FR-015) Schätzungs-Kanten nutzen das eigene Token", () => {
+  const model = {
+    nodes: [
+      { id: "income:A", name: "A", value: 10, kind: "income", side: "income" },
+      { id: "focus:X", name: "X", value: 10, kind: "focus", side: "center" },
+      { id: "summary", name: "Ausgaben (Ausschnitt)", value: 10, kind: "summary", side: "expense" },
+    ],
+    edges: [
+      {
+        source: "income:A",
+        target: "focus:X",
+        value: 10,
+        kind: "focus",
+        origin: {
+          kind: "estimate",
+          dataYear: 2024,
+          source: "BFS, VGR-Produktionskonto",
+          sourceUrl: "https://example.org/bfs",
+        },
+      },
+      { source: "focus:X", target: "summary", value: 10, kind: "pool" },
+    ],
+    totals: { income: 10, expenses: 10 },
+  };
+  const links = series(buildOptions(model)).links;
+  assert.equal(links[0].lineStyle.color, PALETTE.estimate);
+  assert.equal(links[1].lineStyle.color, PALETTE.link);
+});
+
 test("Palette spiegelt die CSS-Tokens aus css/base.css (NFR-006)", () => {
   const css = readFileSync(new URL("../css/base.css", import.meta.url), "utf8");
   const token = (name) => (css.match(new RegExp(`--${name}:\\s*(#[0-9a-f]{6})`)) || [])[1];

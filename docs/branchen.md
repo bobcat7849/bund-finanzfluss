@@ -108,3 +108,28 @@ Quelle BFS) mit Wert = Schlüssel × 17'365.5 (DBSt juristische Personen 2025);
 Branchen unter 100 Mio. CHF als «Übrige Branchen». Die Kinder-Summe erreicht
 den DBSt-Wert 32'102.9 (Toleranz FR-011). `meta.origin.dbst` trägt Datenjahr,
 Quelle und den Methodenvermerk «Schätzung».
+
+## Refresh-Abgleich (NFR-002)
+
+Bezugswertedokument für den Daten-Refresh im README (`Daten-Refresh`). Nach
+jeder neuen Publikation beide Quellen prüfen und die Artefakte synchron
+nachziehen:
+
+1. **ESTV-MWST-Statistik**, Blatt «T 4.1», Stufe Abschnitt, Spalte
+   Netto-Steuerforderung: Rohwerte und Anteile in der Tabelle oben und in
+   `MWST_SECTIONS` (`scripts/build_data.py`) nachziehen; `meta.origin.mwst`
+   (Datenjahr, Quelle) aktualisieren.
+2. **BFS-VGR-Produktionskonto nach Branchen**, aggregiert nach Abschnitten
+   (Tabelle je-d-04.02.03.02, Asset 36813485): BWS-Werte, Ausschlüsse O/T samt
+   Begründung und Renormierung oben und in `DBST_KEY` nachziehen;
+   `meta.origin.dbst` (Datenjahr, Quelle, Methodenvermerk) aktualisieren.
+   Publikationsstand und bewusst gezogenes Datenjahr bleiben hier benannt.
+3. **Abgleich:** Tabellen und Datenjahre in `meta.origin` zusammen aktualisieren
+   und den statischen Fusszeilen-Fallback (`#foot-source`) gegen `meta.origin`
+   (`dataYear`) abgleichen; `sourceLine` nur bei Änderungen des Quellen-Katalogs
+   nachziehen. Publikationsstand und Übernahme-Datum hier vermerken. Abweichungen
+   sind ein Befund, kein stiller Import — der Build prüft Anteilssummen,
+   Basiszeilen und Kinder-Summen.
+
+Nächster Prüfschritt: neueste ESTV- und BFS-Ausgabe gegen die Tabellen oben
+abgleichen.

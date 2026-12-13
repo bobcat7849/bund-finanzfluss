@@ -17,8 +17,8 @@ from unittest import mock
 ROOT = Path(__file__).resolve().parent.parent
 
 sys.path.insert(0, str(ROOT))
-from scripts import build_data  # noqa: E402
-from tests.test_build_data import INCOME, write_csv  # noqa: E402
+from scripts import build_data
+from tests.test_build_data import INCOME, write_csv
 
 # Fixture-Basiswerte: natürliche Personen 6'000, juristische Personen 24'000
 # Mio. CHF (die Fixture skaliert die Einnahmen ×100), DBSt-Total 30'000.

@@ -20,7 +20,7 @@ SCRIPT = ROOT / "scripts" / "build_data.py"
 COMMITTED_CSV = ROOT / "data" / "raw" / "bundeshaushalt_de.csv"
 
 sys.path.insert(0, str(ROOT))
-from scripts.build_data import SONDERRECHNUNG_NOTE  # noqa: E402
+from scripts.build_data import SONDERRECHNUNG_NOTE
 
 TOPIC_INCOME = "Einnahmen"
 TOPIC_EXPENSE = "Ausgaben nach Aufgabengebiet"
@@ -121,7 +121,9 @@ def income_scaled(name, value):
 
 def income_item_value(name, item):
     if isinstance(item, dict):
-        return round_mio(sum(income_scaled(leaf, value) for leaf, value in item.items()))
+        return round_mio(
+            sum(income_scaled(leaf, value) for leaf, value in item.items())
+        )
     return round_mio(income_scaled(name, item))
 
 
@@ -161,7 +163,7 @@ def write_csv(
     for year in years:
         scale = per_year_scale.get(year, 1.0)
 
-        def add(topic, names, value):
+        def add(topic, names, value, scale=scale, year=year):
             rows.append((topic, names, value * scale, year))
 
         groups = []
@@ -342,7 +344,9 @@ class TestExistenceChecks(BuildTestCase):
         income = copy.deepcopy(INCOME)
         items = income["Fiskaleinnahmen"]
         items["Sonstige Verbrauchssteuern"] = items.pop("Übrige Verbrauchssteuern")
-        self.assert_build_aborts(["Übrige Verbrauchssteuern", "Einnahme"], income=income)
+        self.assert_build_aborts(
+            ["Übrige Verbrauchssteuern", "Einnahme"], income=income
+        )
 
     def test_tc_3_5_missing_target_aborts(self):
         expenses = copy.deepcopy(EXPENSES)
@@ -377,7 +381,8 @@ class TestExistenceChecks(BuildTestCase):
             "Krankenversicherung 5%": 1.0,
         }
         self.assert_build_aborts(
-            ["Einnahme «Mehrwertsteuer»", "Bandsumme", "Wert der Einnahme"], income=income
+            ["Einnahme «Mehrwertsteuer»", "Bandsumme", "Wert der Einnahme"],
+            income=income,
         )
 
 
@@ -559,9 +564,7 @@ class TestHappyPath(BuildTestCase):
                 self.assertIn((rule["expenseGroup"], rule["expenseChild"]), targets)
             else:
                 self.assertEqual(rule["expenseGroup"], rule["expenseChild"])
-                self.assertNotIn(
-                    (rule["expenseGroup"], rule["expenseChild"]), targets
-                )
+                self.assertNotIn((rule["expenseGroup"], rule["expenseChild"]), targets)
 
 
 class TestCommittedFeed(BuildTestCase):

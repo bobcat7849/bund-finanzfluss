@@ -26,10 +26,13 @@ Die Seite zeigt die letzte Staatsrechnung (FR-010, NFR-002). Nach beiden EFV-Pub
 
 - **März – Staatsrechnung** des Vorjahres: `data/raw/bundeshaushalt_de.csv` neu laden, `python3 scripts/build_data.py`, kuratierte Prüfrunde von `docs/earmarks.md` gegen die neue EFV-Publikation, `data/budget.js` neu bauen und committen. Das Deploy läuft automatisch.
 - **August – Voranschlag**: gleicher Ablauf; das angezeigte Jahr wechselt erst mit der Staatsrechnung im März.
+- **ESTV-MWST-Statistik** (jährlich): neueste Ausgabe prüfen — Blatt «T 4.1», Stufe Abschnitt, Spalte Netto-Steuerforderung. `MWST_SECTIONS` in `scripts/build_data.py` und die Rohwerte-Tabelle in `docs/branchen.md` nachziehen, `meta.origin.mwst.dataYear` setzen. Das Datenjahr darf vom Rechnungsjahr abweichen (NFR-002).
+- **BFS-VGR-Produktionskonto** (jährlich, FR-018): neueste Ausgabe von «Produktionskonto nach Branchen (aggregiert nach Abschnitten)» prüfen (verifiziert: Tabelle je-d-04.02.03.02, Asset 36813485). Bruttowertschöpfungs-Anteile, Ausschlüsse O/T samt Begründung und Renormierung in `DBST_KEY` und `docs/branchen.md` nachziehen, `meta.origin.dbst.dataYear` setzen. Die Ausgabe deckt 1995–2025; gezogen wird derzeit bewusst das mit der MWST konsistente Datenjahr 2024.
+- **Abgleich**: die Prüfliste «Refresh-Abgleich» in `docs/branchen.md` listet die nachzuziehenden Artefakte und das Übernahme-Datum; der Build bleibt die harte Pforte.
 
 Vor jedem Daten-Commit `data/budget.js` neu bauen und mit `git diff data/budget.js` prüfen.
 
-Beim Jahreswechsel zusätzlich den statischen Fusszeilen-Jahrgang in `index.html` (`#foot-source`) nachziehen — `js/main.js` überschreibt die Zeile beim Laden aus `meta`, der No-JS-Fallback muss aber zum Datenstand passen.
+Beim Jahreswechsel zusätzlich den statischen Fusszeilen-Jahrgang in `index.html` (`#foot-source`) nachziehen — inklusive der Herkunfts-Datenjahre (ESTV-MWST und BFS-VGR, derzeit 2024) — und gegen `meta.origin` (`dataYear`) abgleichen; die dynamische Quellenzeile (`sourceLine`) nennt bewusst nur die Quellen und wird nur bei Änderungen des Quellen-Katalogs nachgezogen.
 
 ## Ladezeit-Audit
 

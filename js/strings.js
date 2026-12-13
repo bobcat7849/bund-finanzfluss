@@ -17,6 +17,17 @@ const SIDE_NAMES = Object.freeze({
   bund: "Bund",
 });
 
+/**
+ * Quelle plus Datenjahr, ohne ein bereits in der Quelle genanntes Jahr zu
+ * wiederholen (FR-015/FR-018).
+ * @param {string} source
+ * @param {number|string} year
+ * @returns {string}
+ */
+function sourceWithYear(source, year) {
+  return String(source).includes(String(year)) ? `${source}` : `${source} · Datenjahr ${year}`;
+}
+
 const SHARE_SIDES = Object.freeze({
   income: "der Einnahmen",
   expense: "der Ausgaben",
@@ -122,13 +133,9 @@ export const STRINGS = Object.freeze({
     source: "Quelle",
     legal: "Rechtsgrund",
     /** Herkunft eines offiziellen Kindes (FR-015, NFR-002). */
-    originOfficial: (source, year) =>
-      String(source).includes(String(year)) ? `${source}` : `${source} · Datenjahr ${year}`,
+    originOfficial: (source, year) => sourceWithYear(source, year),
     /** Herkunft eines Schätzungs-Kindes (FR-018, ADR-0004). */
-    originEstimate: (source, year) =>
-      `Schätzung – ${
-        String(source).includes(String(year)) ? source : `${source} · Datenjahr ${year}`
-      }`,
+    originEstimate: (source, year) => `Schätzung – ${sourceWithYear(source, year)}`,
     openness: (open, controlTotal, components) =>
       `Offen ausgewiesen: ${mio(open)} (Kontrolltotal ${mio(controlTotal)}, dargestellt ${mio(components)}; nicht weggebucht)`,
     link: (source, target) => `${source} → ${target}`,

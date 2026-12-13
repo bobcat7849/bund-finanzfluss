@@ -621,7 +621,7 @@ test("TC-J5 (FR-015) Herkunfts-Knoten im Fokus ohne Einstieg", () => {
   );
 });
 
-test("TC-U5 (FR-015) Schätzungs-Kanten nutzen das eigene Token", () => {
+test("TC-U8 (FR-015) Schätzungs-Kanten nutzen das eigene Token", () => {
   const model = {
     nodes: [
       { id: "income:A", name: "A", value: 10, kind: "income", side: "income" },

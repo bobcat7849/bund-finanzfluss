@@ -17,8 +17,8 @@ from unittest import mock
 ROOT = Path(__file__).resolve().parent.parent
 
 sys.path.insert(0, str(ROOT))
-from scripts import build_data  # noqa: E402
-from tests.test_build_data import INCOME, write_csv  # noqa: E402
+from scripts import build_data
+from tests.test_build_data import INCOME, write_csv
 
 # Anteilstabelle im Design-Format: Prozentwerte, Summe 100 %. Der Fixture-MWST-
 # Wert ist 20'000 Mio. CHF, also bleiben alle vier Kinder ≥ 100 Mio. CHF. Die

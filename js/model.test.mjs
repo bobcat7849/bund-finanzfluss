@@ -109,6 +109,58 @@ function budgetFixture() {
   };
 }
 
+/** Mini-Budget mit Herkunfts-Kindern unter MWST und DBSt (FR-015/FR-018). */
+function budgetWithOrigins() {
+  const budget = budgetFixture();
+  const fiscal = budget.income.children[0];
+  const mwst = fiscal.children.find((child) => child.name === "Mehrwertsteuer");
+  const dbst = fiscal.children.find((child) => child.name === "Direkte Bundessteuer");
+  const mwstOrigin = {
+    kind: "official",
+    dataYear: 2024,
+    source: "ESTV, MWST-Statistik 2024",
+    sourceUrl: "https://example.org/estv.xlsx",
+  };
+  const dbstOrigin = {
+    kind: "estimate",
+    dataYear: 2024,
+    source: "BFS, VGR-Produktionskonto 2024",
+    sourceUrl: "https://example.org/bfs.xlsx",
+  };
+  mwst.children = [
+    { name: "HANDEL", value: 18, origin: mwstOrigin },
+    { name: "BAUGEWERBE", value: 12, origin: mwstOrigin },
+  ];
+  dbst.children = [
+    {
+      name: "Direkte Bundessteuer natürliche Personen",
+      value: 5,
+      origin: {
+        kind: "official",
+        dataYear: 2025,
+        source: "EFV, Bundesfinanzen – Gesamthaushalt",
+        sourceUrl: "https://example.org/efv.csv",
+      },
+    },
+    { name: "VERARBEITENDES GEWERBE", value: 8, origin: dbstOrigin },
+    { name: "Übrige Branchen", value: 2, origin: dbstOrigin },
+  ];
+  budget.meta.origin = {
+    mwst: {
+      dataYear: 2024,
+      source: mwstOrigin.source,
+      sourceUrl: mwstOrigin.sourceUrl,
+    },
+    dbst: {
+      dataYear: 2024,
+      source: dbstOrigin.source,
+      sourceUrl: dbstOrigin.sourceUrl,
+      method: "Schätzung",
+    },
+  };
+  return budget;
+}
+
 /** Mini-Budget plus ein Sonderrechnungs-Band (DBST 5 → BIF). */
 function budgetWithSonder() {
   const budget = budgetFixture();
@@ -467,6 +519,152 @@ test("TC-4.4 (FR-007) Einnahmen-Fokus", () => {
     ["Mehrwertsteuer"],
   );
 });
+
+test("TC-J1 (FR-015) Herkunfts-Kinder im Einnahmen-Fokus", () => {
+  const model = buildIncomeFocus(budgetWithOrigins(), "Mehrwertsteuer");
+  const incomes = model.nodes.filter((node) => node.kind === "income");
+  assert.deepEqual(
+    incomes.map((node) => [node.name, node.value, node.side]),
+    [
+      ["HANDEL", 18, "income"],
+      ["BAUGEWERBE", 12, "income"],
+    ],
+  );
+  const focus = model.nodes.find((node) => node.kind === "focus");
+  const summary = model.nodes.find((node) => node.kind === "summary");
+  assert.deepEqual(
+    [focus.name, focus.value, focus.side],
+    ["Mehrwertsteuer", 30, "center"],
+  );
+  assert.deepEqual(
+    [summary.name, summary.value, summary.side],
+    ["Ausgaben (Ausschnitt)", 30, "expense"],
+  );
+
+  // Jedes Kind fliesst exakt einmal in den Fokus-Knoten.
+  for (const income of incomes) {
+    const edge = model.edges.find((item) => item.source === income.id && item.target === focus.id);
+    assert.ok(edge, `${income.name}: Fokus-Kante fehlt`);
+    assert.equal(edge.value, income.value);
+  }
+  // Brotkrume und Ausschnitt-Angabe (FR-007) unverändert.
+  assert.deepEqual(model.excerpt, { value: 30, total: 100, percent: "30.0 %" });
+  assert.match(
+    STRINGS.crumbFocus({
+      side: "income",
+      name: "Mehrwertsteuer",
+      value: model.excerpt.value,
+      total: model.excerpt.total,
+    }),
+    /Ausschnitt 30 von 100 · 30\.0 %/,
+  );
+});
+
+test("TC-J2 (FR-015) origin-Felder an Knoten, Kanten und Labels", () => {
+  const budget = budgetWithOrigins();
+  const model = buildIncomeFocus(budget, "Direkte Bundessteuer");
+  const incomeNodes = model.nodes.filter((node) => node.kind === "income");
+  const byName = new Map(incomeNodes.map((node) => [node.name, node]));
+  const focus = model.nodes.find((node) => node.kind === "focus");
+  const labels = new Map(
+    model.labels.filter((label) => label.kind === "income").map((label) => [label.name, label]),
+  );
+
+  const official = byName.get("Direkte Bundessteuer natürliche Personen");
+  assert.deepEqual(official.origin, {
+    kind: "official",
+    dataYear: 2025,
+    source: "EFV, Bundesfinanzen – Gesamthaushalt",
+    sourceUrl: "https://example.org/efv.csv",
+  });
+  const estimate = byName.get("VERARBEITENDES GEWERBE");
+  assert.deepEqual(estimate.origin, {
+    kind: "estimate",
+    dataYear: 2024,
+    source: "BFS, VGR-Produktionskonto 2024",
+    sourceUrl: "https://example.org/bfs.xlsx",
+  });
+
+  for (const node of incomeNodes) {
+    const edge = model.edges.find((item) => item.source === node.id && item.target === focus.id);
+    assert.deepEqual(edge.origin, node.origin, `${node.name}: Kanten-origin`);
+    assert.deepEqual(labels.get(node.name).origin, node.origin, `${node.name}: Label-origin`);
+  }
+  // Schätzungs-Marker: Flag vorhanden bei estimate, falsch bei official.
+  assert.equal(labels.get("VERARBEITENDES GEWERBE").estimate, true);
+  assert.equal(labels.get("Übrige Branchen").estimate, true);
+  assert.equal(labels.get("Direkte Bundessteuer natürliche Personen").estimate, false);
+});
+
+test("TC-J3 (FR-006) Übersicht ohne Herkunfts-Ebene", () => {
+  const plain = buildModel(budgetFixture());
+  const withOrigins = buildModel(budgetWithOrigins());
+  assert.deepEqual(withOrigins.nodes, plain.nodes);
+  assert.deepEqual(withOrigins.edges, plain.edges);
+  assert.deepEqual(withOrigins.labels, plain.labels);
+  assert.ok(!withOrigins.nodes.some((node) => "origin" in node));
+});
+
+test("TC-J4 (FR-008) Ausgaben-Fokus unverändert", () => {
+  for (const name of ["Soziale Wohlfahrt", "Verkehr"]) {
+    assert.deepEqual(
+      buildExpenseFocus(budgetWithOrigins(), name),
+      buildExpenseFocus(budgetFixture(), name),
+      name,
+    );
+  }
+});
+
+test("TC-J6 (FR-007) Ausschnitt-Balance mit Herkunfts-Kindern", () => {
+  const incomeSum = (model) =>
+    round1(
+      model.nodes
+        .filter((node) => node.kind === "income")
+        .reduce((sum, node) => sum + node.value, 0),
+    );
+
+  const mwst = buildIncomeFocus(budgetWithOrigins(), "Mehrwertsteuer");
+  assert.equal(mwst.flows.band, 5);
+  assert.equal(mwst.flows.bund, 25);
+  assert.equal(mwst.flows.band + mwst.flows.bund, 30);
+  assert.equal(incomeSum(mwst), 30);
+  const mwstSums = flowSums(mwst);
+  const mwstFocus = mwst.nodes.find((node) => node.kind === "focus");
+  assert.equal(mwstSums.inflow.get(mwstFocus.id), 30);
+  assert.equal(mwstSums.outflow.get(mwstFocus.id), 30);
+
+  // DBSt hat kein Budget-Band: keine Band-Kante, Pool = ganzer Wert.
+  const dbst = buildIncomeFocus(budgetWithOrigins(), "Direkte Bundessteuer");
+  assert.equal(dbst.flows.band, 0);
+  assert.equal(dbst.flows.bund, 15);
+  assert.ok(!dbst.edges.some((edge) => edge.kind === "band"));
+  assert.equal(incomeSum(dbst), 15);
+});
+
+test("TC-J7 (FR-015) Fallback auf die Übersicht", () => {
+  assert.deepEqual(
+    buildIncomeFocus(budgetWithOrigins(), "NichtDa"),
+    buildModel(budgetWithOrigins()),
+  );
+});
+
+test("TC-J8 (FR-015) Einnahme ohne Herkunfts-Kinder", () => {
+  const model = buildIncomeFocus(budgetWithOrigins(), "Tabaksteuer");
+  const incomes = model.nodes.filter((node) => node.kind === "income");
+  assert.deepEqual(incomes.map((node) => [node.name, node.value]), [["Tabaksteuer", 15]]);
+  assert.ok(!("origin" in incomes[0]));
+  const label = model.labels.find((item) => item.kind === "income");
+  assert.equal(label.name, "Tabaksteuer");
+  assert.ok(!("estimate" in label));
+});
+
+test("TC-J9 (FR-015) meta.origin im View-Modell", () => {
+  const budget = budgetWithOrigins();
+  const model = buildIncomeFocus(budget, "Mehrwertsteuer");
+  assert.deepEqual(model.origin, budget.meta.origin);
+  assert.equal(buildIncomeFocus(budgetFixture(), "Mehrwertsteuer").origin, null);
+});
+
 
 test("FR-003 Ausnahme: vollgebundene Einnahme wird eine Bezeichnung, ihr Band entfällt", () => {
   const model = buildModel(budgetWithLabelExceptions());

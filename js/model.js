@@ -10,6 +10,9 @@
  * FR-007: Ausschnitt-Summen samt Anteil; unsichtbarer Restausgleich.
  * FR-008: Im Ausgaben-Fokus nur beitragende Fiskalsteuern, übrige Einnahmen
  * als eine einzige Einnahme «Übrige Einnahmen».
+ * FR-015: Im Einnahmen-Fokus erscheinen die Herkunfts-Kinder als abgeflachte
+ * Unterebene; origin/estimate werden an Knoten, Kante und Bezeichnung
+ * durchgereicht (Darstellung von Text, Marker und Farbe: #17).
  *
  * Datenschema v2 (`data/budget.js`): `income`/`expenses` sind Bäume;
  * `earmarks[]` trägt anchor, base, baseValue, amount, binding, rule, purpose,
@@ -25,6 +28,7 @@
  * @property {"income"|"expense"|"bund"|"residual"|"focus"|"summary"|"sonderrechnung"|"hidden"} kind
  * @property {"income"|"center"|"expense"} side
  * @property {string} [note] Zusatz für Sonderrechnungs-Ziele (Tooltip)
+ * @property {Object} [origin] Herkunft (FR-015: kind/dataYear/source/sourceUrl)
  *
  * @typedef {Object} ModelEdge
  * @property {string} source Knoten-ID
@@ -33,6 +37,7 @@
  * @property {"pool"|"band"|"focus"|"hidden"} kind
  * @property {Object} [band] Band-Objekt bei kind "band"
  * @property {Object} [label] Band-Bezeichnung bei kind "band" (eine Bezeichnung je Band)
+ * @property {Object} [origin] Herkunft der Kante (FR-015)
  *
  * @typedef {Object} ModelBand
  * @property {string} anchor Einnahme, von der das Band abzweigt (Feldname)
@@ -53,6 +58,8 @@
  * @property {"left"|"center"|"right"} side
  * @property {boolean} [merged] vollgebundene Einnahme mit Band in einer Bezeichnung
  * @property {Object} [band] Band der zusammengefassten Bezeichnung (Tooltip)
+ * @property {Object} [origin] Herkunft der Bezeichnung (FR-015)
+ * @property {boolean} [estimate] Schätzungs-Marker (FR-018; Text/Farbe in #17)
  */
 
 import { amount, percent, round1 } from "./format.js";
@@ -667,9 +674,21 @@ export function buildIncomeFocus(budget, name) {
 
   for (const item of sublevel) {
     const id = nodeId(INCOME_PREFIX, item.name);
-    nodes.push({ id, name: item.name, value: item.value, kind: "income", side: "income" });
-    edges.push({ source: id, target: focusId, value: item.value, kind: "focus" });
-    labels.push(makeLabel("income", item.name, item.value, "left", { id }));
+    const origin = item.origin || null;
+    const child = { id, name: item.name, value: item.value, kind: "income", side: "income" };
+    const edge = { source: id, target: focusId, value: item.value, kind: "focus" };
+    const label = makeLabel("income", item.name, item.value, "left", { id });
+    // FR-015: Herkunft je Kind an Knoten, Kante und Bezeichnung durchreichen;
+    // Schätzungs-Kinder tragen den Marker als Flag (Text/Farbe in #17).
+    if (origin) {
+      child.origin = origin;
+      edge.origin = origin;
+      label.origin = origin;
+      label.estimate = origin.kind === "estimate";
+    }
+    nodes.push(child);
+    edges.push(edge);
+    labels.push(label);
   }
 
   nodes.push({ id: focusId, name: node.name, value, kind: "focus", side: "center" });
@@ -695,6 +714,7 @@ export function buildIncomeFocus(budget, name) {
     mode: "income",
     focus: { side: "income", name: node.name, value, total: round1(budget.totals.income) },
     totals: { ...budget.totals },
+    origin: (budget.meta && budget.meta.origin) || null,
     nodes,
     edges,
     bands: ownBands,

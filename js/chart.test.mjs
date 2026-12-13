@@ -592,6 +592,35 @@ test("Klick-Ziel reiner Helfer (FR-006)", () => {
   });
 });
 
+test("TC-J5 (FR-015) Herkunfts-Knoten im Fokus ohne Einstieg", () => {
+  const totals = { income: 100, expenses: 90 };
+  const node = {
+    kind: "income",
+    name: "HANDEL",
+    value: 18,
+    origin: {
+      kind: "estimate",
+      dataYear: 2024,
+      source: "BFS",
+      sourceUrl: "https://example.org",
+    },
+  };
+  // Im Fokus blockt allowEnter den Einstieg (eine Ebene tief, FR-006).
+  assert.equal(clickAction(node, totals, { allowEnter: false }), null);
+  // Ausserhalb des Fokus wäre derselbe Knoten ein normaler Einstieg.
+  assert.deepEqual(clickAction(node, totals), {
+    type: "enter",
+    side: "income",
+    name: "HANDEL",
+    extra: { value: 18, total: 100 },
+  });
+  // Der Fokus-Knoten selbst führt zurück.
+  assert.deepEqual(
+    clickAction({ kind: "focus", name: "Mehrwertsteuer" }, totals, { allowEnter: false }),
+    { type: "leave" },
+  );
+});
+
 test("Palette spiegelt die CSS-Tokens aus css/base.css (NFR-006)", () => {
   const css = readFileSync(new URL("../css/base.css", import.meta.url), "utf8");
   const token = (name) => (css.match(new RegExp(`--${name}:\\s*(#[0-9a-f]{6})`)) || [])[1];

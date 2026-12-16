@@ -7,6 +7,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import { createRequire } from "node:module";
 
 import {
   ECHARTS_VERSION,
@@ -15,6 +16,7 @@ import {
   chartAvailable,
   clickAction,
   createChart,
+  hoverTarget,
   nodeGapFor,
 } from "./chart.js";
 import { buildModel } from "./model.js";
@@ -648,6 +650,72 @@ test("TC-U8 (FR-015) Schätzungs-Kanten nutzen das eigene Token", () => {
   const links = series(buildOptions(model)).links;
   assert.equal(links[0].lineStyle.color, PALETTE.estimate);
   assert.equal(links[1].lineStyle.color, PALETTE.link);
+});
+
+test("TC-SUB-210 (FR-016) Hover-Kennung unterscheidet Parallel-Kanten", () => {
+  const base = { source: "bund", target: "expense:Soziale Wohlfahrt" };
+  const pool = hoverTarget({ dataType: "edge", data: { ...base, kind: "pool" } });
+  const subsidy = hoverTarget({
+    dataType: "edge",
+    data: { ...base, kind: "subsidy", band: { group: "Soziale Wohlfahrt" } },
+  });
+  assert.notEqual(pool.id, subsidy.id);
+  assert.ok(pool.id.includes("pool"));
+  assert.ok(subsidy.id.includes("subsidy"));
+  assert.equal(pool.kind, "pool");
+  assert.equal(subsidy.kind, "subsidy");
+  assert.equal(subsidy.band.group, "Soziale Wohlfahrt");
+});
+
+test("TC-SUB-212 (FR-016) Smoke: parallele Ribbons im gepinnten ECharts 5.5.1", () => {
+  // Vendored aus der in index.html gepinnten CDN-URL (5.5.1), als .cjs für
+  // Node require; C-004 gilt für die Seite, nicht fürs Test-Fixture.
+  const require = createRequire(import.meta.url);
+  const echarts = require("../tests/fixtures/echarts-5.5.1.min.cjs");
+  const chart = echarts.init(null, null, {
+    renderer: "svg",
+    ssr: true,
+    width: 400,
+    height: 300,
+  });
+  chart.setOption({
+    animation: false,
+    series: [
+      {
+        type: "sankey",
+        layoutIterations: 24,
+        data: [
+          { name: "bund", value: 100 },
+          { name: "G1", value: 100 },
+        ],
+        links: [
+          {
+            source: "bund",
+            target: "G1",
+            value: 60,
+            kind: "pool",
+            lineStyle: { color: "#b9c8cb", opacity: 1, curveness: 0.5 },
+          },
+          {
+            source: "bund",
+            target: "G1",
+            value: 40,
+            kind: "subsidy",
+            lineStyle: { color: "#6a4c93", opacity: 1, curveness: 0.5 },
+          },
+        ],
+      },
+    ],
+  });
+  const svg = chart.renderToSVGString();
+  chart.dispose();
+  const ribbon = (color) =>
+    svg.match(new RegExp(`<path[^>]*fill="${color}"[^>]*>`, "gi")) || [];
+  const pool = ribbon("#b9c8cb");
+  const subsidy = ribbon("#6a4c93");
+  assert.equal(pool.length, 1, "Pool-Ribbon fehlt");
+  assert.equal(subsidy.length, 1, "Subventions-Ribbon fehlt");
+  assert.notEqual(pool[0], subsidy[0], "beide Ribbons brauchen eigene Geometrie");
 });
 
 test("Palette spiegelt die CSS-Tokens aus css/base.css (NFR-006)", () => {

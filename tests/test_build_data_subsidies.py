@@ -173,10 +173,37 @@ class TestSubsidies(SubsidyBuildCase):
 
     def test_tc_sub_111_schema_required(self):
         complete = subsidy("Soziale Wohlfahrt", "Altersversicherung", 200.0)
-        for field in ("amount", "source", "note"):
+        for field in (
+            "amount",
+            "source",
+            "note",
+            "expenseGroup",
+            "expenseChild",
+            "sourceUrl",
+        ):
             broken = dict(complete)
             del broken[field]
             self.assert_build_aborts(["Felder fehlen", field], [broken])
+
+    def test_review_amount_must_be_positive(self):
+        self.assert_build_aborts(
+            ["Betrag muss positiv"],
+            [subsidy("Soziale Wohlfahrt", "Altersversicherung", -5.0)],
+        )
+
+    def test_review_source_url_must_be_https(self):
+        rule = subsidy("Soziale Wohlfahrt", "Altersversicherung", 200.0)
+        rule["sourceUrl"] = "http://example.org/subventionen"
+        self.assert_build_aborts(["keine https-URL"], [rule])
+
+    def test_review_empty_subsidies_is_noop(self):
+        budget = self.build([])
+        self.assertNotIn("subsidies", budget)
+        self.assertNotIn("subsidiesTotal", budget)
+        self.assertNotIn("subsidies", budget["meta"])
+        self.assertFalse(
+            [item for item in budget["footnotes"] if item["kind"] == "subsidiesSmall"]
+        )
 
     def test_tc_sub_112_small_rules_count_in_total(self):
         budget = self.build(

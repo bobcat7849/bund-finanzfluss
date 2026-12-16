@@ -8,7 +8,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
-import { buildExpenseFocus, buildIncomeFocus, buildModel } from "./model.js";
+import { buildExpenseFocus, buildIncomeFocus, buildModel, computeSubsidies } from "./model.js";
 import { round1 } from "./format.js";
 import { STRINGS } from "./strings.js";
 
@@ -998,4 +998,174 @@ test("TC-4.7 (Reinheit) kein DOM/ECharts", () => {
   for (const specifier of imports) {
     assert.match(specifier, /^\.\/(format|model)\.js$/);
   }
+});
+
+/** Subventionsregel im Output-Shape von #19 (Fixture, keine Shipped-Data). */
+function subsidyRule(group, child, amount, note) {
+  return {
+    expenseGroup: group,
+    expenseChild: child,
+    amount,
+    note: note || "Testzweck",
+    source: "EFV, Datenbank der Bundessubventionen (Test)",
+    sourceUrl: "https://example.org/subventionen",
+    positionValue: 100,
+  };
+}
+
+/** budgetFixture plus kuratierte Subventionsregeln (FR-016). */
+function budgetWithSubsidies({ sozial = 12, verkehr = 8 } = {}) {
+  const budget = budgetFixture();
+  const rules = [];
+  if (sozial > 0) {
+    rules.push(subsidyRule("Soziale Wohlfahrt", "Krankenversicherung", sozial, "KV"));
+  }
+  if (verkehr > 0) {
+    rules.push(subsidyRule("Verkehr", "Strassenverkehr", verkehr, "Strasse"));
+  }
+  budget.subsidies = rules;
+  budget.subsidiesTotal = round1(rules.reduce((sum, rule) => sum + rule.amount, 0));
+  return budget;
+}
+
+function edgesOf(model, source, target) {
+  return model.edges.filter((edge) => edge.source === source && edge.target === target);
+}
+
+test("TC-SUB-201 (FR-016) Parallel-Kantenpaar Bund → Gebiet", () => {
+  const model = buildModel(budgetWithSubsidies());
+  const edges = edgesOf(model, "bund", "expense:Soziale Wohlfahrt");
+  const pool = edges.find((edge) => edge.kind === "pool");
+  const subsidy = edges.find((edge) => edge.kind === "subsidy");
+  assert.ok(pool, "Pool-Kante fehlt");
+  assert.ok(subsidy, "Subventions-Kante fehlt");
+  assert.equal(pool.value, 33);
+  assert.equal(subsidy.value, 12);
+  assert.equal(subsidy.band.group, "Soziale Wohlfahrt");
+  assert.equal(subsidy.band.amount, 12);
+  assert.equal(subsidy.rules.length, 1);
+  assert.equal(subsidy.rules[0].expenseChild, "Krankenversicherung");
+});
+
+test("TC-SUB-202 (FR-016) Doppelzähl-Beweis: Pool + Subvention = alter Zustrom", () => {
+  const plain = buildModel(budgetFixture());
+  const withSubsidies = buildModel(budgetWithSubsidies());
+  const oldPool = edgesOf(plain, "bund", "expense:Soziale Wohlfahrt").find(
+    (edge) => edge.kind === "pool",
+  );
+  const edges = edgesOf(withSubsidies, "bund", "expense:Soziale Wohlfahrt");
+  const pool = edges.find((edge) => edge.kind === "pool");
+  const subsidy = edges.find((edge) => edge.kind === "subsidy");
+  assert.equal(pool.value, oldPool.value - subsidy.value);
+  assert.equal(round1(pool.value + subsidy.value), oldPool.value);
+  assert.equal(oldPool.value, 45);
+  assert.equal(
+    withSubsidies.nodes.find((node) => node.id === "expense:Soziale Wohlfahrt").value,
+    plain.nodes.find((node) => node.id === "expense:Soziale Wohlfahrt").value,
+  );
+});
+
+test("TC-SUB-203 (FR-016) Bandsumme = Gebietszustrom: Pool-Kante entfällt", () => {
+  const model = buildModel(budgetWithSubsidies({ sozial: 0, verkehr: 40 }));
+  const edges = edgesOf(model, "bund", "expense:Verkehr");
+  assert.equal(edges.filter((edge) => edge.kind === "pool").length, 0);
+  const subsidy = edges.find((edge) => edge.kind === "subsidy");
+  assert.equal(subsidy.value, 40);
+  assert.equal(model.nodes.find((node) => node.id === "expense:Verkehr").value, 40);
+});
+
+test("TC-SUB-204 (FR-016) Gebiet ohne Subventionen und Leerverhalten", () => {
+  const model = buildModel(budgetWithSubsidies({ sozial: 12, verkehr: 0 }));
+  const edges = edgesOf(model, "bund", "expense:Verkehr");
+  assert.equal(edges.length, 1);
+  assert.equal(edges[0].kind, "pool");
+  assert.equal(edges[0].value, 40);
+
+  // Fehlendes/leeres subsidies-Array: keine Subventionskanten, gleiches Modell.
+  const empty = computeSubsidies(budgetFixture());
+  assert.deepEqual(empty.bands, []);
+  assert.deepEqual(empty.byPosition, {});
+  assert.deepEqual(empty.byGroup, {});
+  assert.equal(empty.total, 0);
+  const withEmpty = budgetFixture();
+  withEmpty.subsidies = [];
+  assert.deepEqual(buildModel(withEmpty), buildModel(budgetFixture()));
+});
+
+test("TC-SUB-205 (FR-016/FR-005) Zweckbindungs-Bänder unberührt", () => {
+  const plain = buildModel(budgetFixture());
+  const withSubsidies = buildModel(budgetWithSubsidies());
+  const bandEdges = (model) => model.edges.filter((edge) => edge.kind === "band");
+  assert.deepEqual(bandEdges(withSubsidies), bandEdges(plain));
+});
+
+test("TC-SUB-206 (FR-016/FR-007) balanceBund unverändert", () => {
+  const plain = buildModel(budgetFixture());
+  const withSubsidies = buildModel(budgetWithSubsidies());
+  const outflow = (model) =>
+    round1(
+      model.edges
+        .filter((edge) => edge.source === "bund")
+        .reduce((sum, edge) => sum + edge.value, 0),
+    );
+  assert.equal(outflow(withSubsidies), outflow(plain));
+  assert.equal(withSubsidies.hiddenRest, plain.hiddenRest);
+  assert.equal(
+    withSubsidies.nodes.find((node) => node.kind === "bund").value,
+    plain.nodes.find((node) => node.kind === "bund").value,
+  );
+});
+
+test("TC-SUB-207 (FR-016/FR-006) Ausgaben-Fokus unverändert", () => {
+  const name = "Soziale Wohlfahrt";
+  assert.deepEqual(
+    buildExpenseFocus(budgetWithSubsidies(), name),
+    buildExpenseFocus(budgetFixture(), name),
+  );
+  assert.ok(
+    !buildExpenseFocus(budgetWithSubsidies(), name).edges.some(
+      (edge) => edge.kind === "subsidy",
+    ),
+  );
+});
+
+test("TC-SUB-208 (FR-016/FR-006) Einnahmen-Fokus unverändert", () => {
+  assert.deepEqual(
+    buildIncomeFocus(budgetWithSubsidies(), "Mehrwertsteuer"),
+    buildIncomeFocus(budgetFixture(), "Mehrwertsteuer"),
+  );
+});
+
+test("TC-SUB-209 (FR-016) Aggregation je Position und Gebiet", () => {
+  const budget = budgetFixture();
+  budget.subsidies = [
+    subsidyRule("Soziale Wohlfahrt", "Krankenversicherung", 7, "A"),
+    subsidyRule("Soziale Wohlfahrt", "Krankenversicherung", 5, "B"),
+    subsidyRule("Verkehr", "Strassenverkehr", 8, "C"),
+  ];
+  const computed = computeSubsidies(budget);
+  assert.equal(computed.bands.length, 2);
+  const kv = computed.byPosition["Soziale Wohlfahrt"]["Krankenversicherung"];
+  assert.equal(kv.amount, 12);
+  assert.deepEqual(kv.rules.map((rule) => rule.note), ["A", "B"]);
+  assert.equal(computed.byGroup["Soziale Wohlfahrt"].amount, 12);
+  assert.equal(computed.byGroup["Verkehr"].amount, 8);
+  assert.equal(computed.total, 20);
+});
+
+test("TC-SUB-211 (FR-016) Gebiets-Label: Marker und Regeln, Name unverändert", () => {
+  const model = buildModel(budgetWithSubsidies({ sozial: 12, verkehr: 0 }));
+  const affected = model.labels.find(
+    (label) => label.kind === "expense" && label.name === "Soziale Wohlfahrt",
+  );
+  assert.equal(affected.subsidy, true);
+  assert.equal(affected.subsidyAmount, 12);
+  assert.equal(affected.rules.length, 1);
+  assert.equal(affected.name, "Soziale Wohlfahrt");
+  const unaffected = model.labels.find(
+    (label) => label.kind === "expense" && label.name === "Verkehr",
+  );
+  assert.ok(!("subsidy" in unaffected));
+  assert.ok(!("rules" in unaffected));
+  assert.ok(!model.labels.some((label) => label.kind === "subsidy"));
 });

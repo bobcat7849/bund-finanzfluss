@@ -270,20 +270,25 @@ export function touchMode(scope = globalThis) {
 }
 
 /**
+ * Hover-/Highlight-Ziel eines ECharts-Events. Die Kennung einer Kante enthält
+ * die Kanten-Art (`kind`), weil Pool- und Subventions-Kante desselben Paares
+ * (FR-016) sonst kollidieren würden.
  * @param {Record<string, any> | null} params ECharts-Event
  * @returns {Record<string, any> | null}
  */
-function hoverTarget(params) {
+export function hoverTarget(params) {
   if (!params || !params.data) return null;
   if (params.dataType === "node") {
     return { type: "node", id: params.data.name, node: params.data.node };
   }
   if (params.dataType === "edge") {
+    const kind = params.data.kind || null;
     return {
       type: "edge",
-      id: params.data.source + "→" + params.data.target,
+      id: params.data.source + "→" + params.data.target + (kind ? "·" + kind : ""),
       source: params.data.source,
       target: params.data.target,
+      kind,
       band: params.data.band || null,
     };
   }

@@ -1208,6 +1208,9 @@ def attach_subsidies(budget):
                 f"Subventionsregel {number}: Position «{target[0]} › {target[1]}» "
                 "fehlt im Ausgabenbaum"
             )
+        # Bewusste Lesart: mehrere unterschiedliche Subventionskredite dürfen
+        # auf derselben Position liegen (Aggregation zu einem Band); doppelt
+        # ist eine Regel erst bei gleicher Position und gleichem Zweck.
         identity = target + (rule["note"],)
         if identity in seen:
             raise BuildError(

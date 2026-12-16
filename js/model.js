@@ -13,6 +13,10 @@
  * FR-015: Im Einnahmen-Fokus erscheinen die Herkunfts-Kinder als abgeflachte
  * Unterebene; origin/estimate werden an Knoten, Kante und Bezeichnung
  * durchgereicht (Darstellung von Text, Marker und Farbe: #17).
+ * FR-016: In der Übersicht wird je betroffenem Aufgabengebiet der
+ * Subventionsanteil vom Bund-Zustrom abgezogen und als eigene Parallel-Kante
+ * `kind: "subsidy"` Bund → Gebiet geführt (Pool + Subvention = bisheriger
+ * Zustrom). Fehlt `budget.subsidies`, entstehen keine Subventionskanten.
  *
  * Datenschema v2 (`data/budget.js`): `income`/`expenses` sind Bäume;
  * `earmarks[]` trägt anchor, base, baseValue, amount, binding, rule, purpose,
@@ -34,8 +38,9 @@
  * @property {string} source Knoten-ID
  * @property {string} target Knoten-ID
  * @property {number} value Mio. CHF
- * @property {"pool"|"band"|"focus"|"hidden"} kind
- * @property {Object} [band] Band-Objekt bei kind "band"
+ * @property {"pool"|"band"|"focus"|"hidden"|"subsidy"} kind
+ * @property {Object} [band] Band-Objekt bei kind "band"/"subsidy"
+ * @property {Array<Object>} [rules] kuratierte Subventionsregeln bei kind "subsidy"
  * @property {Object} [label] Band-Bezeichnung bei kind "band" (eine Bezeichnung je Band)
  * @property {Object} [origin] Herkunft der Kante (FR-015)
  *
@@ -64,6 +69,9 @@
  * @property {Object} [band] Band der zusammengefassten Bezeichnung (Tooltip)
  * @property {Object} [origin] Herkunft der Bezeichnung (FR-015)
  * @property {boolean} [estimate] Schätzungs-Marker (FR-018; Text/Farbe in #17)
+ * @property {boolean} [subsidy] Subventions-Marker der Gebiets-Bezeichnung (FR-016)
+ * @property {number} [subsidyAmount] Subventionsanteil des Gebiets (FR-016)
+ * @property {Array<Object>} [rules] Subventionsregeln der Gebiets-Bezeichnung (FR-016)
  */
 
 import { amount, percent, round1 } from "./format.js";
@@ -221,6 +229,52 @@ export function computeBands(budget) {
     byExpense,
     sonderByTarget,
     total: sumBy(rules, (rule) => rule.amount),
+  };
+}
+
+/**
+ * Subventionsbänder aus `budget.subsidies` (FR-016): Regeln je Position zu
+ * `{group, child, amount, rules}` aggregieren, dazu Maps je Position/Gebiet
+ * und das Total. Leeres/fehlendes `subsidies` (keine Kuratierung) liefert
+ * leere Bänder und Total 0 — die Übersicht verhält sich dann wie ohne Feature.
+ * @param {Record<string, any>} budget
+ * @returns {{bands: Array<Record<string, any>>, byPosition: Record<string, Record<string, Record<string, any>>>, byGroup: Record<string, Record<string, any>>, total: number}}
+ */
+export function computeSubsidies(budget) {
+  const bands = [];
+  const positionIndex = new Map();
+  const byPosition = {};
+  const byGroup = {};
+  const rules = Array.isArray(budget && budget.subsidies) ? budget.subsidies : [];
+  for (const rule of rules) {
+    if (!rule) continue;
+    const group = rule.expenseGroup || "";
+    const child = rule.expenseChild || "";
+    const amount = Number(rule.amount) || 0;
+    const key = group + "\u0000" + child;
+    let band = positionIndex.get(key);
+    if (!band) {
+      band = { group, child, amount: 0, rules: [] };
+      positionIndex.set(key, band);
+      bands.push(band);
+      if (!byPosition[group]) byPosition[group] = {};
+      byPosition[group][child] = band;
+    }
+    band.amount = add(band.amount, amount);
+    band.rules.push(rule);
+    let area = byGroup[group];
+    if (!area) {
+      area = { group, amount: 0, rules: [] };
+      byGroup[group] = area;
+    }
+    area.amount = add(area.amount, amount);
+    area.rules.push(rule);
+  }
+  return {
+    bands,
+    byPosition,
+    byGroup,
+    total: sumBy(rules, (rule) => Number(rule && rule.amount) || 0),
   };
 }
 
@@ -395,6 +449,7 @@ function balanceBund(nodes, edges) {
  */
 export function buildOverview(budget) {
   const { bands, outBySource, byExpense, sonderByTarget } = computeBands(budget);
+  const { byGroup: subsidyByGroup } = computeSubsidies(budget);
   const notes = sonderNotes(budget);
   const byAnchor = bandsByAnchor(bands);
   const mergedBands = new Set();
@@ -438,11 +493,34 @@ export function buildOverview(budget) {
   for (const group of childrenOf(budget.expenses)) {
     const id = nodeId(EXPENSE_PREFIX, group.name);
     nodes.push({ id, name: group.name, value: group.value, kind: "expense", side: "expense" });
-    const fromBund = round1(group.value - (bandByExpense[group.name] || 0));
+    const subsidy = subsidyByGroup[group.name] || null;
+    const subsidyAmount = subsidy ? subsidy.amount : 0;
+    // FR-016: Der Subventionsanteil wird vom Pool-Zustrom abgezogen und als
+    // zweite Kante Bund → Gebiet daneben geführt (Parallel-Kante, keine
+    // Doppelzählung: Pool + Subvention = bisheriger fromBund).
+    const fromBund = round1(
+      group.value - (bandByExpense[group.name] || 0) - subsidyAmount,
+    );
     if (fromBund > FLOW_EPSILON) {
       edges.push({ source: BUND_ID, target: id, value: fromBund, kind: "pool" });
     }
-    labels.push(makeLabel("expense", group.name, group.value, "right", { id }));
+    if (subsidyAmount > FLOW_EPSILON) {
+      edges.push({
+        source: BUND_ID,
+        target: id,
+        value: subsidyAmount,
+        kind: "subsidy",
+        band: subsidy,
+        rules: subsidy.rules,
+      });
+    }
+    const extra = { id };
+    if (subsidyAmount > FLOW_EPSILON) {
+      extra.subsidy = true;
+      extra.subsidyAmount = subsidyAmount;
+      extra.rules = subsidy.rules;
+    }
+    labels.push(makeLabel("expense", group.name, group.value, "right", extra));
   }
 
   for (const [name, value] of Object.entries(sonderByTarget)) {

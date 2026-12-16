@@ -17,8 +17,8 @@ from unittest import mock
 ROOT = Path(__file__).resolve().parent.parent
 
 sys.path.insert(0, str(ROOT))
-from scripts import build_data  # noqa: E402
-from tests.test_build_data import EXPENSES, write_csv  # noqa: E402
+from scripts import build_data
+from tests.test_build_data import EXPENSES, write_csv
 
 
 def subsidy(expense_group, expense_child, amount, note="Testzweck"):

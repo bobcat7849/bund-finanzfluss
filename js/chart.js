@@ -22,9 +22,9 @@ export const ECHARTS_VERSION = "5.5.1";
 /**
  * Farbsystem (C-005, NFR-006): die Werte spiegeln die CSS-Tokens aus
  * css/base.css. [#1.8] justiert Kontraste hier und in den Tokens gemeinsam.
- * Bernstein markiert ausschliesslich Zweckbindungs-Kanten (FR-005); Violett
- * markiert Schätzungs-Flüsse der Herkunfts-Sicht (FR-015/FR-018); der
- * Restausgleich bleibt unsichtbar.
+ * Bernstein markiert ausschliesslich Zweckbindungs-Kanten (FR-005); Blau
+ * markiert Subventionsbänder (FR-016); Violett markiert Schätzungs-Flüsse
+ * der Herkunfts-Sicht (FR-015/FR-018); der Restausgleich bleibt unsichtbar.
  */
 export const PALETTE = Object.freeze({
   income: "#14606e", // --accent
@@ -32,6 +32,7 @@ export const PALETTE = Object.freeze({
   expense: "#586a71", // --muted
   rest: "#8a9a9e", // «Übrige Einnahmen»/Ausschnitt
   band: "#8a5602", // --earmark-band
+  subsidy: "#1f5fa8", // --subsidy-band
   estimate: "#6a4c93", // --estimate-flow
   link: "#b9c8cb", // --flow
 });
@@ -116,6 +117,7 @@ function nodeData(node) {
 function edgeData(edge) {
   const hidden = edge.kind === "hidden";
   const band = edge.kind === "band";
+  const subsidy = edge.kind === "subsidy";
   const estimate = Boolean(edge.origin && edge.origin.kind === "estimate");
   return {
     source: edge.source,
@@ -125,7 +127,13 @@ function edgeData(edge) {
     band: edge.band || null,
     silent: hidden,
     lineStyle: {
-      color: band ? PALETTE.band : estimate ? PALETTE.estimate : PALETTE.link,
+      color: band
+        ? PALETTE.band
+        : subsidy
+          ? PALETTE.subsidy
+          : estimate
+            ? PALETTE.estimate
+            : PALETTE.link,
       opacity: hidden ? 0 : 1,
       curveness: 0.5,
     },

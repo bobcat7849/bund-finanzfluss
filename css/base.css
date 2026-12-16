@@ -13,6 +13,9 @@
   --earmark: #7c5104;
   --earmark-band: #8a5602;
   --earmark-band-light: #a56803;
+  /* Subventionsbänder (FR-016, NFR-006): 6.44:1 auf Chart-Fläche #ffffff,
+     3.74:1 auf grauem Fluss --flow; klar verschieden vom Bernstein-Band. */
+  --subsidy-band: #1f5fa8;
   /* Schätzungs-Flüsse (FR-015/FR-018, NFR-006): 6.85:1 auf Chart-Fläche
      #ffffff, 3.97:1 auf grauem Fluss --flow (WCAG 2.1 AA, >= 3:1). */
   --estimate-flow: #6a4c93;
@@ -196,6 +199,15 @@ button {
   border: 1px solid var(--muted);
   border-radius: 2px;
   background: var(--flow);
+}
+
+.legend__subsidy {
+  flex: 0 0 auto;
+  width: 30px;
+  height: 10px;
+  margin-top: 3px;
+  border-radius: 2px;
+  background: var(--subsidy-band);
 }
 
 .legend b {

@@ -39,8 +39,7 @@
  * @property {string} target Knoten-ID
  * @property {number} value Mio. CHF
  * @property {"pool"|"band"|"focus"|"hidden"|"subsidy"} kind
- * @property {Object} [band] Band-Objekt bei kind "band"/"subsidy"
- * @property {Array<Object>} [rules] kuratierte Subventionsregeln bei kind "subsidy"
+ * @property {Object} [band] Band-Objekt bei kind "band"/"subsidy" (mit `rules`)
  * @property {Object} [label] Band-Bezeichnung bei kind "band" (eine Bezeichnung je Band)
  * @property {Object} [origin] Herkunft der Kante (FR-015)
  *
@@ -495,6 +494,7 @@ export function buildOverview(budget) {
     nodes.push({ id, name: group.name, value: group.value, kind: "expense", side: "expense" });
     const subsidy = subsidyByGroup[group.name] || null;
     const subsidyAmount = subsidy ? subsidy.amount : 0;
+    const hasSubsidy = subsidyAmount > FLOW_EPSILON;
     // FR-016: Der Subventionsanteil wird vom Pool-Zustrom abgezogen und als
     // zweite Kante Bund → Gebiet daneben geführt (Parallel-Kante, keine
     // Doppelzählung: Pool + Subvention = bisheriger fromBund).
@@ -504,18 +504,17 @@ export function buildOverview(budget) {
     if (fromBund > FLOW_EPSILON) {
       edges.push({ source: BUND_ID, target: id, value: fromBund, kind: "pool" });
     }
-    if (subsidyAmount > FLOW_EPSILON) {
+    if (hasSubsidy) {
       edges.push({
         source: BUND_ID,
         target: id,
         value: subsidyAmount,
         kind: "subsidy",
         band: subsidy,
-        rules: subsidy.rules,
       });
     }
     const extra = { id };
-    if (subsidyAmount > FLOW_EPSILON) {
+    if (hasSubsidy) {
       extra.subsidy = true;
       extra.subsidyAmount = subsidyAmount;
       extra.rules = subsidy.rules;

@@ -1043,8 +1043,9 @@ test("TC-SUB-201 (FR-016) Parallel-Kantenpaar Bund → Gebiet", () => {
   assert.equal(subsidy.value, 12);
   assert.equal(subsidy.band.group, "Soziale Wohlfahrt");
   assert.equal(subsidy.band.amount, 12);
-  assert.equal(subsidy.rules.length, 1);
-  assert.equal(subsidy.rules[0].expenseChild, "Krankenversicherung");
+  assert.equal(subsidy.band.rules.length, 1);
+  assert.equal(subsidy.band.rules[0].expenseChild, "Krankenversicherung");
+  assert.ok(!("rules" in subsidy), "Regeln liegen nur im Band, nicht redundant an der Kante");
 });
 
 test("TC-SUB-202 (FR-016) Doppelzähl-Beweis: Pool + Subvention = alter Zustrom", () => {

@@ -15,6 +15,8 @@ import {
   describeLegend,
   describeNotes,
   describeOriginNote,
+  describeSubsidies,
+  describeSubsidyNote,
 } from "./main.js";
 import { STRINGS } from "./strings.js";
 import { bandTooltip } from "./tooltips.js";
@@ -295,4 +297,132 @@ test("TC-8.5 (FR-012) MWST-Bänder nennen die Offenheit im Tooltip", () => {
     budget.earmarks.find((rule) => rule.anchor === "Mehrwertsteuer").rule,
     "1,4 Punkte an die AHV",
   );
+});
+
+function subsidyBudget() {
+  const definition =
+    "Finanzielle Subventionen an die Privatwirtschaft (enge Definition; Test)";
+  const rule = {
+    expenseGroup: "Landwirtschaft und Ernährung",
+    expenseChild: "Landwirtschaft und Ernährung",
+    amount: 20,
+    note: "Direktzahlungen",
+    source: "EFV, Datenbank der Bundessubventionen (Staatsrechnung 2025)",
+    sourceUrl: "https://example.org/subventionen",
+  };
+  return {
+    meta: {
+      year: 2025,
+      label: "Staatsrechnung 2025",
+      unit: "Mio. CHF",
+      subsidies: {
+        definition,
+        source: rule.source,
+        sourceUrl: rule.sourceUrl,
+        dataYear: 2025,
+        total: 20,
+      },
+    },
+    totals: { income: 100, expenses: 100, saldo: 0 },
+    subsidies: [rule],
+    subsidiesTotal: 20,
+  };
+}
+
+test("TC-SUB-301 (FR-016) Subventions-Legende: Definition, Total, Anteil", () => {
+  const budget = subsidyBudget();
+  const info = describeSubsidies(budget);
+  assert.equal(info.total, 20);
+  assert.equal(info.expenses, 100);
+  assert.equal(info.share, "20.0 %");
+  assert.ok(info.text.includes(budget.meta.subsidies.definition));
+  assert.match(info.text, /20\.0 Mio\. CHF/);
+  assert.match(info.text, /20\.0 % der Ausgaben/);
+  assert.match(info.text, /Quellen in den Tooltips/);
+});
+
+test("TC-SUB-302 (FR-016) keine Subventionen: kein Legende-Item, kein 0-Artefakt", () => {
+  assert.equal(describeSubsidies({ meta: {}, totals: { expenses: 100 } }), null);
+  const empty = { ...subsidyBudget(), subsidies: [], subsidiesTotal: 0 };
+  empty.meta = { ...empty.meta, subsidies: { ...empty.meta.subsidies, total: 0 } };
+  assert.equal(describeSubsidies(empty), null);
+});
+
+test("TC-SUB-306 (FR-016) subsidiesSmall-Fussnote: Total und Items", () => {
+  const budget = {
+    meta: { year: 2025 },
+    footnotes: [
+      {
+        kind: "subsidiesSmall",
+        title: "Subventionen unter 100 Mio. CHF",
+        total: 99.9,
+        items: [
+          {
+            expenseGroup: "Kultur und Freizeit",
+            expenseChild: "Kulturförderung",
+            amount: 60.0,
+            note: "Filmförderung",
+          },
+          {
+            expenseGroup: "Kultur und Freizeit",
+            expenseChild: "Kulturförderung",
+            amount: 39.9,
+            note: "Literaturförderung",
+          },
+        ],
+      },
+    ],
+  };
+  const notes = describeNotes(budget);
+  assert.equal(notes.length, 1);
+  assert.equal(notes[0].kind, "subsidiesSmall");
+  assert.equal(notes[0].title, "Subventionen unter 100 Mio. CHF");
+  assert.match(notes[0].text, /2 Subventionen unter 100 Mio\. CHF/);
+  assert.match(notes[0].text, /zusammen 99\.9 Mio\. CHF/);
+  assert.match(notes[0].text, /Kultur und Freizeit › Kulturförderung/);
+  assert.match(notes[0].text, /60\.0 Mio\. CHF/);
+  assert.match(notes[0].text, /39\.9 Mio\. CHF/);
+});
+
+test("TC-SUB-307 (FR-016) keine subsidiesOpenness ohne Kontrolltotal", () => {
+  const budget = subsidyBudget();
+  budget.footnotes = [
+    {
+      kind: "subsidiesSmall",
+      title: "Subventionen unter 100 Mio. CHF",
+      total: 10,
+      items: [],
+    },
+  ];
+  const kinds = describeNotes(budget).map((note) => note.kind);
+  assert.deepEqual(kinds, ["subsidiesSmall"]);
+  assert.ok(!kinds.includes("subsidiesOpenness"));
+});
+
+test("TC-SUB-308 (FR-016) #subsidy-note nur im Ausgaben-Fokus mit Subventionen", () => {
+  const meta = subsidyBudget().meta.subsidies;
+  const visible = describeSubsidyNote(
+    meta,
+    { side: "expense", name: "Landwirtschaft und Ernährung" },
+    3193.3,
+  );
+  assert.equal(visible.hidden, false);
+  assert.match(visible.text, /3&#39;193\.3 Mio\. CHF|3'193\.3 Mio\. CHF/);
+  assert.match(visible.text, /Datenjahr 2025/);
+  assert.match(visible.text, /EFV, Datenbank der Bundessubventionen/);
+
+  assert.equal(describeSubsidyNote(meta, null, 3193.3).hidden, true);
+  assert.equal(
+    describeSubsidyNote(meta, { side: "income", name: "Mehrwertsteuer" }, 3193.3).hidden,
+    true,
+  );
+  assert.equal(
+    describeSubsidyNote(meta, { side: "expense", name: "Verkehr" }, 0).hidden,
+    true,
+  );
+  assert.equal(
+    describeSubsidyNote(undefined, { side: "expense", name: "Verkehr" }, 20).hidden,
+    true,
+  );
+  assert.equal(visible.text, STRINGS.subsidyNote(3193.3, meta.source, meta.dataYear));
 });

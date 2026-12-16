@@ -151,6 +151,34 @@ function originLine(origin, strings) {
 }
 
 /**
+ * Subventions-Block (FR-016): Titel mit Definitions-Kurzform, je Regel
+ * Position, Betrag und Zweck, zuunterst die Quellen. Alles maskiert.
+ * @param {{amount?: number, rules?: Array<Record<string, any>>}} subsidy
+ * @param {typeof STRINGS} [strings]
+ * @returns {string}
+ */
+export function subsidyTooltip(subsidy, strings = STRINGS) {
+  if (!subsidy) return "";
+  const rules = Array.isArray(subsidy.rules) ? subsidy.rules : [];
+  if (!rules.length) return "";
+  const lines = [bold(strings.tooltip.subsidyTitle)];
+  for (const rule of rules) {
+    lines.push(
+      muted(
+        strings.tooltip.subsidyRule(
+          rule.expenseGroup || "",
+          rule.expenseChild || "",
+          rule.amount,
+          rule.note || "",
+        ),
+      ),
+    );
+  }
+  lines.push(small(`${esc(strings.tooltip.source)}: ${sourceLines(rules)}`));
+  return lines.join("<br>");
+}
+
+/**
  * Tooltip eines Knotens: Name, Betrag, Anteil am Seiten-Total; bei gebundenen
  * Einnahmen zusätzlich Zweckbindung, Betrag, Quelle und Rechtsgrund (FR-004).
  * Sonderrechnungen zeigen keinen Anteil am Seiten-Total. Herkunfts-Knoten
@@ -174,6 +202,10 @@ export function nodeTooltip(node, strings = STRINGS) {
 
   const origin = originLine(node.origin, strings);
   if (origin) lines.push(origin);
+  if (node.subsidy) {
+    const block = subsidyTooltip(node.subsidy, strings);
+    if (block) lines.push(block);
+  }
   if (node.kind === "bund" && Number.isFinite(node.income)) {
     lines.push(muted(strings.tooltip.bund(node.income, node.expenses, node.earmarked)));
     lines.push(muted(strings.tooltip.back));
@@ -241,6 +273,10 @@ export function bandTooltip(band, incomeTotal, strings = STRINGS) {
  */
 export function edgeTooltip(link, incomeTotal, strings = STRINGS) {
   if (!link) return "";
+  if (link.kind === "subsidy") {
+    const block = subsidyTooltip(link.band || link, strings);
+    if (block) return block;
+  }
   if (link.band) return bandTooltip(link.band, incomeTotal, strings);
   const lines = [];
   if (link.source && link.target) {

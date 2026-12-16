@@ -57,6 +57,8 @@ Kontrast (gemessen, WCAG 2.1 AA):
 | Bernstein-Band auf grauem Fluss `--flow` (Deckkraft 1,0) | 3.57:1 |
 | Schätzungs-Fluss `--estimate-flow` auf Chart-Fläche (Deckkraft 1,0) | 6.85:1 |
 | Schätzungs-Fluss `--estimate-flow` auf grauem Fluss `--flow` (Deckkraft 1,0) | 3.97:1 |
+| Subventionsband `--subsidy-band` auf Chart-Fläche (Deckkraft 1,0) | 6.44:1 |
+| Subventionsband `--subsidy-band` auf grauem Fluss `--flow` (Deckkraft 1,0) | 3.74:1 |
 
 Manueller Gerätepass vor dem Launch (nicht CI-fähig, braucht Safari/WebKit und echte Geräte; ohne Safari-Zugang als `needs-human` melden):
 

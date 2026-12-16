@@ -395,3 +395,23 @@ test("FR-004 Sonderrechnungs-Tooltip: Name, Betrag, Vermerk, Band-Regeln, kein A
   assert.match(html, /Rechtsgrund/);
   assert.ok(!html.includes("der Einnahmen"), "kein Anteil am Seiten-Total");
 });
+
+test("TC-SUB-310 (FR-016) Subventions-Marker am Gebiets-Label", () => {
+  const marker = STRINGS.subsidy.marker;
+  assert.equal(
+    labelText({ name: "Soziale Wohlfahrt", amount: "60.0 Mio.", subsidy: true }),
+    `${marker} Soziale Wohlfahrt 60.0 Mio.`,
+  );
+  assert.equal(
+    labelText({ name: "Verkehr", amount: "40.0 Mio." }),
+    "Verkehr 40.0 Mio.",
+  );
+  assert.ok(!labelText({ name: "Verkehr", amount: "40.0 Mio." }).includes(marker));
+  // Schwester des bestehenden Schätzungs-Markers; der Wortlaut lebt in strings.js.
+  assert.equal(
+    labelText({ name: "HANDEL", amount: "18.0 Mio.", estimate: true }),
+    `${STRINGS.estimate.marker} HANDEL 18.0 Mio.`,
+  );
+  const source = readFileSync(new URL("./labels.js", import.meta.url), "utf8");
+  assert.ok(!source.includes(marker), "Marker-Wortlaut nur in strings.js");
+});

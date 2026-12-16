@@ -52,6 +52,35 @@ export function describeLegend(budget, strings = STRINGS) {
 }
 
 /**
+ * Legende der Subventionen (FR-016): Definition und Gesamtbetrag aus
+ * `meta.subsidies`/`subsidiesTotal`, Anteil am Ausgaben-Total. Ohne
+ * Subventionen `null` (kein Legende-Item, kein 0-Artefakt).
+ * @param {Record<string, any>} budget
+ * @param {typeof STRINGS} [strings]
+ * @returns {{total: number, expenses: number, share: string, text: string} | null}
+ */
+export function describeSubsidies(budget, strings = STRINGS) {
+  const totals = (budget && budget.totals) || {};
+  const expenses = Number(totals.expenses) || 0;
+  const meta = (budget && budget.meta && budget.meta.subsidies) || {};
+  const rules = Array.isArray(budget && budget.subsidies) ? budget.subsidies : [];
+  const total =
+    typeof (budget && budget.subsidiesTotal) === "number"
+      ? budget.subsidiesTotal
+      : typeof meta.total === "number"
+        ? meta.total
+        : round1(rules.reduce((sum, rule) => sum + (Number(rule && rule.amount) || 0), 0));
+  if (!(total > 0)) return null;
+  const definition = meta.definition || strings.subsidyDefinition;
+  return {
+    total,
+    expenses,
+    share: percent(total, expenses),
+    text: strings.legendSubsidies(definition, total, expenses),
+  };
+}
+
+/**
  * Fussnoten-Block aus `BUDGET.footnotes` (FR-012): vier Vermerke mit den
  * Beträgen der Datendatei, deutsche Wortlaute aus strings.js.
  * @param {Record<string, any>} budget
@@ -85,6 +114,21 @@ export function describeNotes(budget, strings = STRINGS) {
     } else if (kind === "zeroPaid") {
       const year = (budget.meta && budget.meta.year) || "";
       text = strings.notes.zeroPaid(year, footnote.amount, footnote.note || "");
+    } else if (kind === "subsidiesSmall") {
+      const items = Array.isArray(footnote.items) ? footnote.items : [];
+      const total =
+        typeof footnote.total === "number"
+          ? footnote.total
+          : round1(items.reduce((sum, item) => sum + (Number(item && item.amount) || 0), 0));
+      const parts = items.map((item) =>
+        strings.notes.subsidyItem(
+          item.expenseGroup || "",
+          item.expenseChild || "",
+          item.amount,
+          item.note || "",
+        ),
+      );
+      text = strings.notes.subsidiesSmall(items.length, total, parts.join(" · "));
     } else {
       text = footnote.note || "";
     }
@@ -138,6 +182,7 @@ export function describeChrome(budget, strings = STRINGS) {
     expenses: mio(totals.expenses),
     saldo: signedMio(totals.saldo),
     legend: describeLegend(budget, strings).text,
+    subsidyLegend: describeSubsidies(budget, strings),
     sourceLine: strings.sourceLine(label, meta.unit || strings.unit),
     crumb: strings.crumbLevel1,
     hint: strings.hint,
@@ -165,6 +210,49 @@ export function describeOriginNote(origin, focus, hasOrigins = false, strings = 
     hidden: !visible,
     text: visible ? strings.originNote(mwst.dataYear, dbst.dataYear) : "",
   };
+}
+
+/**
+ * Subventions-Hinweis `#subsidy-note` (FR-016, NFR-002/005): sichtbar nur im
+ * Ausgaben-Fokus eines Gebiets mit Subventionsanteil und vorhandenen
+ * meta.subsidies-Daten. Liefert Text und Sichtbarkeit ohne DOM-Zugriff.
+ * @param {Record<string, any> | null | undefined} meta `meta.subsidies` des Budgets
+ * @param {{side: "income"|"expense", name: string} | null} focus
+ * @param {number} [amount] Subventionsbetrag des fokussierten Gebiets (Mio. CHF)
+ * @param {typeof STRINGS} [strings]
+ * @returns {{text: string, hidden: boolean}}
+ */
+export function describeSubsidyNote(meta, focus, amount = 0, strings = STRINGS) {
+  const visible = Boolean(
+    focus && focus.side === "expense" && Number(amount) > 0 && meta && meta.source,
+  );
+  return {
+    hidden: !visible,
+    text: visible ? strings.subsidyNote(amount, meta.source, meta.dataYear || "") : "",
+  };
+}
+
+/**
+ * Summe der Subventionsregeln eines Aufgabengebiets (Bänder plus
+ * Kleinstregeln aus der Fussnote `subsidiesSmall`), für `#subsidy-note`.
+ * @param {Record<string, any>} budget
+ * @param {string} groupName
+ * @returns {number}
+ */
+function subsidyAmountFor(budget, groupName) {
+  let total = 0;
+  const rules = Array.isArray(budget && budget.subsidies) ? budget.subsidies : [];
+  for (const rule of rules) {
+    if (rule && rule.expenseGroup === groupName) total += Number(rule.amount) || 0;
+  }
+  const footnotes = Array.isArray(budget && budget.footnotes) ? budget.footnotes : [];
+  for (const footnote of footnotes) {
+    if (!footnote || footnote.kind !== "subsidiesSmall") continue;
+    for (const item of footnote.items || []) {
+      if (item && item.expenseGroup === groupName) total += Number(item.amount) || 0;
+    }
+  }
+  return round1(total);
 }
 
 /**
@@ -254,6 +342,9 @@ export function fillChrome(elements, chrome) {
   write(elements.saldo, chrome.saldo);
   write(elements.sourceLine, chrome.sourceLine);
   write(elements.legendText, chrome.legend);
+  const subsidy = chrome.subsidyLegend;
+  write(elements.subsidyLegendText, subsidy ? subsidy.text : "");
+  toggle(elements.subsidyLegendItem, !subsidy);
   fillFocus(elements, chrome);
 }
 
@@ -316,6 +407,8 @@ export function boot(
     back: byId("back"),
     hint: byId("hint"),
     legendText: byId("legend-text"),
+    subsidyLegendItem: byId("legend-subsidy-item"),
+    subsidyLegendText: byId("legend-subsidy"),
     legend: byId("legend"),
     notes: byId("notes"),
     notesList: byId("notes-list"),
@@ -325,6 +418,7 @@ export function boot(
     tip: byId("chart-tip"),
     sourceLine: byId("foot-source"),
     originNote: byId("origin-note"),
+    subsidyNote: byId("subsidy-note"),
     fallback: byId("chart-fallback"),
   };
 
@@ -367,6 +461,16 @@ export function boot(
     );
     write(elements.originNote, originNote.text);
     toggle(elements.originNote, originNote.hidden);
+    const subsidyAmount =
+      state && state.side === "expense" ? subsidyAmountFor(budget, state.name) : 0;
+    const subsidyNote = describeSubsidyNote(
+      budget.meta && budget.meta.subsidies,
+      state,
+      subsidyAmount,
+      strings,
+    );
+    write(elements.subsidyNote, subsidyNote.text);
+    toggle(elements.subsidyNote, subsidyNote.hidden);
     if (labels) labels.update(model);
     if (chart) chart.render(model);
   });

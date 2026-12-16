@@ -185,18 +185,18 @@ class TestSubsidies(SubsidyBuildCase):
             del broken[field]
             self.assert_build_aborts(["Felder fehlen", field], [broken])
 
-    def test_review_amount_must_be_positive(self):
+    def test_tc_sub_113_amount_must_be_positive(self):
         self.assert_build_aborts(
             ["Betrag muss positiv"],
             [subsidy("Soziale Wohlfahrt", "Altersversicherung", -5.0)],
         )
 
-    def test_review_source_url_must_be_https(self):
+    def test_tc_sub_114_source_url_must_be_https(self):
         rule = subsidy("Soziale Wohlfahrt", "Altersversicherung", 200.0)
         rule["sourceUrl"] = "http://example.org/subventionen"
         self.assert_build_aborts(["keine https-URL"], [rule])
 
-    def test_review_empty_subsidies_is_noop(self):
+    def test_tc_sub_115_empty_subsidies_is_noop(self):
         budget = self.build([])
         self.assertNotIn("subsidies", budget)
         self.assertNotIn("subsidiesTotal", budget)

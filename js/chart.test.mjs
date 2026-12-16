@@ -718,6 +718,36 @@ test("TC-SUB-212 (FR-016) Smoke: parallele Ribbons im gepinnten ECharts 5.5.1", 
   assert.notEqual(pool[0], subsidy[0], "beide Ribbons brauchen eigene Geometrie");
 });
 
+test("TC-SUB-309 (FR-016) Subventions-Kante nutzt PALETTE.subsidy, Band behält Vorrang", () => {
+  const model = {
+    nodes: [
+      { id: "bund", name: "Bund", value: 10, kind: "bund", side: "center" },
+      { id: "expense:G1", name: "G1", value: 15, kind: "expense", side: "expense" },
+      { id: "income:X", name: "X", value: 5, kind: "income", side: "income" },
+    ],
+    edges: [
+      {
+        source: "bund",
+        target: "expense:G1",
+        value: 10,
+        kind: "subsidy",
+        band: { group: "G1", amount: 10, rules: [] },
+      },
+      {
+        source: "income:X",
+        target: "expense:G1",
+        value: 5,
+        kind: "band",
+        band: { anchor: "X", amount: 5, rules: [] },
+      },
+    ],
+    totals: { income: 5, expenses: 15 },
+  };
+  const links = series(buildOptions(model)).links;
+  assert.equal(links.find((link) => link.kind === "subsidy").lineStyle.color, PALETTE.subsidy);
+  assert.equal(links.find((link) => link.kind === "band").lineStyle.color, PALETTE.band);
+});
+
 test("Palette spiegelt die CSS-Tokens aus css/base.css (NFR-006)", () => {
   const css = readFileSync(new URL("../css/base.css", import.meta.url), "utf8");
   const token = (name) => (css.match(new RegExp(`--${name}:\\s*(#[0-9a-f]{6})`)) || [])[1];
@@ -725,6 +755,7 @@ test("Palette spiegelt die CSS-Tokens aus css/base.css (NFR-006)", () => {
   assert.equal(PALETTE.bund, token("ink"));
   assert.equal(PALETTE.expense, token("muted"));
   assert.equal(PALETTE.band, token("earmark-band"));
+  assert.equal(PALETTE.subsidy, token("subsidy-band"));
   assert.equal(PALETTE.link, token("flow"));
 });
 

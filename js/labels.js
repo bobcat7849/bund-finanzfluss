@@ -122,7 +122,10 @@ export function stackLabels(entries, options = {}) {
 export function labelText(label, narrow = false, strings = STRINGS) {
   if (!label) return "";
   const name = truncate(label.name || label.target || "", narrow ? 14 : 26);
-  const marker = label.estimate ? `${strings.estimate.marker} ` : "";
+  const markers = [];
+  if (label.estimate) markers.push(strings.estimate.marker);
+  if (label.subsidy) markers.push(strings.subsidy.marker);
+  const marker = markers.length ? `${markers.join("")} ` : "";
   const value =
     typeof label.amount === "number" ? amount(label.amount) : (label.amount || "");
   return `${marker}${name} ${value}`.trim();
@@ -259,6 +262,13 @@ export function nodeTooltipData(model, node) {
       if (band.anchor === node.name) rules.push(...(band.rules || []));
     }
     if (rules.length) payload.earmarkRules = rules;
+  }
+  if (node.kind === "expense") {
+    const edge = (model.edges || []).find(
+      (item) => item.kind === "subsidy" && item.target === node.id,
+    );
+    const rules = edge && edge.band && Array.isArray(edge.band.rules) ? edge.band.rules : [];
+    if (rules.length) payload.subsidy = { amount: edge.value, rules };
   }
   return payload;
 }

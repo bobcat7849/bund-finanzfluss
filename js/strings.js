@@ -10,6 +10,7 @@ const SOURCE_CITATION =
   "EFV, Bundesfinanzen – Gesamthaushalt · ESTV-MWST-Statistik · BFS-VGR-Produktionskonto";
 const UNIT = "Mio. CHF";
 const ESTIMATE_MARKER = "≈";
+const SUBSIDY_MARKER = "◆";
 
 const SIDE_NAMES = Object.freeze({
   income: "Einnahmen",
@@ -88,6 +89,31 @@ export const STRINGS = Object.freeze({
   /** Marker für Schätzungs-Bezeichnungen (FR-015/FR-018, ADR-0004). */
   estimate: Object.freeze({ marker: ESTIMATE_MARKER }),
 
+  /** Marker für Gebiete mit Subventionsanteil (FR-016). */
+  subsidy: Object.freeze({ marker: SUBSIDY_MARKER }),
+
+  subsidyDefinition:
+    "Finanzielle Subventionen an die Privatwirtschaft (enge Definition)",
+
+  /**
+   * Legende der Subventionen (FR-016): Definition, Gesamtbetrag, Anteil am
+   * Ausgaben-Total.
+   * @param {string} definition
+   * @param {number} total
+   * @param {number} expenses
+   */
+  legendSubsidies: (definition, total, expenses) =>
+    `${definition} — ${mio(total)} (${percent(total, expenses)} der Ausgaben). Quellen in den Tooltips.`,
+
+  /**
+   * Hinweiszeile `#subsidy-note` im Ausgaben-Fokus (FR-016, NFR-002/005).
+   * @param {number} amount
+   * @param {string} source
+   * @param {number|string} year
+   */
+  subsidyNote: (amount, source, year) =>
+    `Dieses Aufgabengebiet enthält ${mio(amount)} Subventionen an die Privatwirtschaft (${source}; Datenjahr ${year}). In der Übersicht sind sie als Band bzw. Fussnote ausgewiesen.`,
+
   /**
    * Hinweiszeile `#origin-note` im Einnahmen-Fokus (FR-015, NFR-002/005).
    * @param {number|string} mwstYear
@@ -116,6 +142,10 @@ export const STRINGS = Object.freeze({
     openness: (controlTotal, components, open) =>
       `Kontrolltotal ${mio(controlTotal)}, dargestellt ${mio(components)} — ${mio(open)} bleiben offen ausgewiesen, nicht weggebucht.`,
     zeroPaid: (year, amount, note) => `${year}: ${mio(amount)}. ${note}`,
+    subsidiesSmall: (count, total, items) =>
+      `${count} Subventionen unter 100 Mio. CHF, zusammen ${mio(total)}: ${items}.`,
+    subsidyItem: (group, child, amount, note) =>
+      `${mio(amount)} ${group} › ${child}${note ? ` (${note})` : ""}`,
   }),
 
   tooltip: Object.freeze({
@@ -132,6 +162,9 @@ export const STRINGS = Object.freeze({
       `${base} ${mio(value)}${Number.isFinite(baseValue) ? ` (${percent(value, baseValue)})` : ""} · ${ruleText}`,
     source: "Quelle",
     legal: "Rechtsgrund",
+    subsidyTitle: "Subventionen an die Privatwirtschaft (enge Definition)",
+    subsidyRule: (group, child, amount, note) =>
+      `${mio(amount)} · ${group} › ${child}${note ? ` · ${note}` : ""}`,
     /** Herkunft eines offiziellen Kindes (FR-015, NFR-002). */
     originOfficial: (source, year) => sourceWithYear(source, year),
     /** Herkunft eines Schätzungs-Kindes (FR-018, ADR-0004). */

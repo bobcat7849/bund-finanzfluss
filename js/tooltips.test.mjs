@@ -6,7 +6,16 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 
-import { bandRulesTooltip, bandTooltip, nodeTooltip, sourceLines, legalLines } from "./tooltips.js";
+import {
+  bandRulesTooltip,
+  bandTooltip,
+  edgeTooltip,
+  legalLines,
+  nodeTooltip,
+  sourceLines,
+  subsidyTooltip,
+} from "./tooltips.js";
+import { nodeTooltipData } from "./labels.js";
 
 function rule(overrides = {}) {
   return {
@@ -123,4 +132,81 @@ test("FR-004 Band-Regeln: Bindungsart, Regeltext, Quelle, Rechtsgrund ohne Banda
   assert.match(html, /Quelle: <a /);
   assert.match(html, /Rechtsgrund: <a /);
   assert.ok(!html.includes("der Einnahmen"), "kein Anteil");
+});
+
+function subsidyRule(overrides = {}) {
+  return {
+    expenseGroup: "Landwirtschaft und Ernährung",
+    expenseChild: "Landwirtschaft und Ernährung",
+    amount: 10,
+    note: "Direktzahlungen",
+    source: "EFV, Datenbank der Bundessubventionen (Staatsrechnung 2025)",
+    sourceUrl: "https://example.org/subventionen",
+    positionValue: 100,
+    ...overrides,
+  };
+}
+
+test("TC-SUB-304 (FR-016) Subventions-Tooltip je Regel: Position, Betrag, Quelle", () => {
+  const rules = [
+    subsidyRule(),
+    subsidyRule({
+      expenseGroup: "Wirtschaft",
+      expenseChild: "Energie",
+      amount: 10,
+      note: "Gebäudeprogramm",
+    }),
+  ];
+  const subsidy = { amount: 20, rules };
+  const html = subsidyTooltip(subsidy);
+  assert.match(html, /<b>Subventionen an die Privatwirtschaft \(enge Definition\)<\/b>/);
+  assert.match(
+    html,
+    /10\.0 Mio\. CHF · Landwirtschaft und Ernährung › Landwirtschaft und Ernährung · Direktzahlungen/,
+  );
+  assert.match(html, /10\.0 Mio\. CHF · Wirtschaft › Energie · Gebäudeprogramm/);
+  assert.match(html, /Quelle: <a /);
+
+  // Kanten-Hover (Subventionsband) nutzt denselben Block.
+  assert.equal(edgeTooltip({ kind: "subsidy", band: subsidy }, 100), html);
+
+  // Gebiets-Label im View-Modell reicht die Regeln an den Knoten-Tooltip durch.
+  const node = {
+    id: "expense:Landwirtschaft und Ernährung",
+    name: "Landwirtschaft und Ernährung",
+    value: 60,
+    kind: "expense",
+    side: "expense",
+  };
+  const model = {
+    totals: { income: 100, expenses: 100 },
+    edges: [
+      {
+        source: "bund",
+        target: node.id,
+        value: 20,
+        kind: "subsidy",
+        band: subsidy,
+      },
+    ],
+  };
+  const data = nodeTooltipData(model, node);
+  assert.equal(data.subsidy.amount, 20);
+  assert.ok(nodeTooltip(data).includes(html));
+});
+
+test("TC-SUB-305 (FR-016) Subventions-Tooltip maskiert Quelle und Notiz", () => {
+  const html = subsidyTooltip({
+    rules: [
+      subsidyRule({
+        note: '<img src=x onerror="1"> & mehr',
+        source: "A & <B>",
+        sourceUrl: 'https://example.org/?a=1&b="2"',
+      }),
+    ],
+  });
+  assert.ok(!html.includes("<img"));
+  assert.ok(html.includes("&lt;img src=x onerror=&quot;1&quot;&gt; &amp; mehr"));
+  assert.ok(html.includes("A &amp; &lt;B&gt;"));
+  assert.ok(html.includes('href="https://example.org/?a=1&amp;b=&quot;2&quot;"'));
 });

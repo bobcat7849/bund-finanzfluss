@@ -294,3 +294,160 @@ test("TC-U7 (FR-015) UI-Literale nur in js/strings.js", () => {
     }
   }
 });
+
+/** Fixture-Budget mit Subventionsband und Kleinst-Fussnote (FR-016). */
+function subsidyBudget() {
+  return {
+    meta: {
+      year: 2025,
+      label: "Staatsrechnung 2025",
+      unit: "Mio. CHF",
+      subsidies: {
+        definition:
+          "Finanzielle Subventionen an die Privatwirtschaft (enge Definition; Test)",
+        source: "EFV, Datenbank der Bundessubventionen (Staatsrechnung 2025)",
+        sourceUrl: "https://example.org/subventionen",
+        dataYear: 2025,
+        total: 20,
+      },
+    },
+    totals: { income: 100, expenses: 100, saldo: 0 },
+    income: {
+      name: "Einnahmen",
+      total: 100,
+      children: [
+        {
+          name: "Fiskaleinnahmen",
+          value: 100,
+          children: [{ name: "Mehrwertsteuer", value: 100 }],
+        },
+      ],
+    },
+    expenses: {
+      name: "Ausgaben",
+      total: 100,
+      children: [
+        {
+          name: "Landwirtschaft und Ernährung",
+          value: 60,
+          children: [{ name: "Landwirtschaft und Ernährung", value: 60 }],
+        },
+        {
+          name: "Verkehr",
+          value: 40,
+          children: [{ name: "Strassenverkehr", value: 40 }],
+        },
+      ],
+    },
+    earmarks: [],
+    subsidies: [
+      {
+        expenseGroup: "Landwirtschaft und Ernährung",
+        expenseChild: "Landwirtschaft und Ernährung",
+        amount: 20,
+        note: "Direktzahlungen",
+        source: "EFV, Datenbank der Bundessubventionen (Staatsrechnung 2025)",
+        sourceUrl: "https://example.org/subventionen",
+        positionValue: 60,
+      },
+    ],
+    subsidiesTotal: 20,
+    footnotes: [
+      {
+        kind: "subsidiesSmall",
+        title: "Subventionen unter 100 Mio. CHF",
+        total: 10,
+        items: [
+          {
+            expenseGroup: "Kultur und Freizeit",
+            expenseChild: "Kulturförderung",
+            amount: 10,
+            note: "Filmförderung",
+          },
+        ],
+      },
+    ],
+  };
+}
+
+test("TC-SUB-303 (FR-016) Struktur-Skelett: Legende, Swatch, #subsidy-note", () => {
+  const item = (HTML.match(/<span[^>]*id="legend-subsidy-item"[^>]*>/) || [])[0];
+  assert.ok(item, "drittes Legenden-Item fehlt");
+  assert.ok(HTML.includes('class="legend__subsidy"'), "Farb-Swatch fehlt");
+  assert.ok(HTML.includes('id="legend-subsidy"'), "Legenden-Textziel fehlt");
+  const note = (HTML.match(/<p[^>]*id="subsidy-note"[^>]*>/) || [])[0];
+  assert.ok(note, "#subsidy-note fehlt");
+  assert.ok(note.includes("hidden"), "#subsidy-note startet verborgen");
+  assert.ok(
+    HTML.indexOf('id="subsidy-note"') > HTML.indexOf('id="origin-note"'),
+    "#subsidy-note steht hinter #origin-note",
+  );
+  const css = read("../css/base.css");
+  assert.match(css, /--subsidy-band:\s*#[0-9a-f]{6}/);
+  assert.match(css, /\.legend__subsidy\s*\{/);
+  assert.match(read("../css/sankey.css"), /\.subsidy-note/);
+});
+
+test("TC-SUB-308/311 (FR-016) #subsidy-note und Legende im Fokus", () => {
+  const { doc, nodes } = docStub(undefined);
+  const result = boot(doc, subsidyBudget());
+  assert.equal(nodes.get("legend-subsidy-item").hidden, false);
+  assert.match(nodes.get("legend-subsidy").textContent, /20\.0 Mio\. CHF/);
+  assert.equal(nodes.get("subsidy-note").hidden, true);
+
+  result.focus.enter("income", "Mehrwertsteuer", { value: 100, total: 100 });
+  assert.equal(nodes.get("subsidy-note").hidden, true);
+  assert.equal(nodes.get("legend").hidden, true, "Legende im Fokus ausgeblendet");
+  result.focus.leave();
+  assert.equal(nodes.get("legend").hidden, false, "Legende nach Rückweg sichtbar");
+
+  result.focus.enter("expense", "Landwirtschaft und Ernährung", { value: 60, total: 100 });
+  assert.equal(nodes.get("subsidy-note").hidden, false);
+  assert.match(nodes.get("subsidy-note").textContent, /20\.0 Mio\. CHF/);
+  assert.match(nodes.get("subsidy-note").textContent, /Datenjahr 2025/);
+  assert.equal(nodes.get("legend").hidden, true);
+  result.focus.leave();
+
+  result.focus.enter("expense", "Verkehr", { value: 40, total: 100 });
+  assert.equal(nodes.get("subsidy-note").hidden, true);
+});
+
+test("TC-SUB-309 (NFR-006) Subventions-Token: PALETTE, Kontrast, README", () => {
+  const css = read("../css/base.css");
+  const token = (css.match(/--subsidy-band:\s*(#[0-9a-f]{6})/) || [])[1];
+  assert.ok(token, "--subsidy-band fehlt");
+  assert.equal(PALETTE.subsidy, token, "PALETTE und CSS-Token weichen ab");
+  assert.ok(contrast(token, "#ffffff") >= 3, "Kontrast gegen Chart-Fläche < 3:1");
+  assert.ok(contrast(token, "#b9c8cb") >= 3, "Kontrast gegen Fluss-Grau < 3:1");
+  const band = (css.match(/--earmark-band:\s*(#[0-9a-f]{6})/) || [])[1];
+  assert.notEqual(token.toLowerCase(), band.toLowerCase());
+  const readme = read("../README.md");
+  assert.match(readme, /\| Subventionsband `--subsidy-band` auf Chart-Fläche/);
+  assert.match(readme, /\| Subventionsband `--subsidy-band` auf grauem Fluss/);
+});
+
+test("TC-SUB-312 (FR-016/C-008) Quellenzeile unangetastet", () => {
+  const fallback = (HTML.match(/<p id="foot-source">([^<]*)<\/p>/) || [])[1] || "";
+  const line = STRINGS.sourceLine("Staatsrechnung 2025", "Mio. CHF");
+  for (const text of [fallback, line]) {
+    assert.ok(!/subvention/i.test(text), "Subventionsquelle gehört nicht in die Fusszeile");
+    for (const name of ["EFV", "ESTV", "BFS"]) {
+      assert.ok(text.includes(name), `Quellenzeile nennt ${name} nicht`);
+    }
+  }
+});
+
+test("TC-SUB-313 (FR-016) neue UI-Literale nur in strings.js", () => {
+  const literals = [
+    STRINGS.subsidy.marker,
+    "Subventionen an die Privatwirtschaft",
+    "der Ausgaben",
+    "Datenjahr",
+  ];
+  for (const file of ["../js/main.js", "../js/tooltips.js", "../js/labels.js", "../js/chart.js"]) {
+    const source = read(file);
+    for (const literal of literals) {
+      assert.ok(!source.includes(literal), `${file} enthält «${literal}»`);
+    }
+  }
+});

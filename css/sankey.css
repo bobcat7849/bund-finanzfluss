@@ -25,8 +25,10 @@
   border-radius: 4px;
 }
 
-/* Herkunfts-Hinweis unter dem Chart (FR-015): nur im Einnahmen-Fokus sichtbar. */
-.origin-note {
+/* Herkunfts- und Subventions-Hinweis unter dem Chart (FR-015/FR-016): nur im
+   jeweiligen Fokus sichtbar. */
+.origin-note,
+.subsidy-note {
   margin: 8px 0 0;
   color: var(--muted);
   font-size: 0.85rem;

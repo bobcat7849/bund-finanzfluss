@@ -415,3 +415,17 @@ test("TC-SUB-310 (FR-016) Subventions-Marker am Gebiets-Label", () => {
   const source = readFileSync(new URL("./labels.js", import.meta.url), "utf8");
   assert.ok(!source.includes(marker), "Marker-Wortlaut nur in strings.js");
 });
+
+test("Review #21: kombinierter Marker ≈◆ bei estimate und subsidy", () => {
+  const combined = labelText({
+    name: "Gebiet",
+    amount: "10.0 Mio.",
+    estimate: true,
+    subsidy: true,
+  });
+  assert.equal(
+    combined,
+    `${STRINGS.estimate.marker}${STRINGS.subsidy.marker} Gebiet 10.0 Mio.`,
+  );
+  assert.ok(combined.startsWith(`${STRINGS.estimate.marker}${STRINGS.subsidy.marker} `));
+});

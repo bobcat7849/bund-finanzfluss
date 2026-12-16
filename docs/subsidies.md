@@ -18,6 +18,7 @@ Gebäudeeigentümer und Betriebe, daher dargestellt; der Vollzugsanteil
 Die Breitdefinition der EFK (alle
 Transferzahlungen des Bundes, inkl. Beiträge an Sozialversicherungen) ist
 bewusster Benutzerentscheid vom 13.12.2026 kein Teil der Darstellung (FR-017).
+Massstab der Abgrenzung: EFK-Bericht «Aufgaben- und Subventionsüberprüfung 2024».
 
 Quelle der Einzelbeträge: [EFV, Datenbank der Bundessubventionen,
 Staatsrechnung 2025](https://www.data.finance.admin.ch/superset/dashboard/subventionen/),
@@ -102,13 +103,21 @@ als Offenheit ausgewiesen (FR-012(e)-Analogie).
 
 ## Refresh-Abgleich (NFR-002)
 
-Nach jeder neuen Staatsrechnung bzw. Aktualisierung der Subventionsdatenbank:
+Nach jeder neuen Staatsrechnung bzw. Aktualisierung der EFV-Datenbank:
 
-1. Beträge der Regeln in `SUBSIDIES` (`scripts/build_data.py`) und in der Tabelle
-   oben gegen die EFV-Datenbank (Jahr = Rechnungsjahr) prüfen und nachziehen;
-   `meta.subsidies.dataYear` folgt dem Rechnungsjahr.
-2. Neue oder wegfallende Subventionskredite: Aufnahme nur bei privater
-   Empfängerbasis (enge Definition), Ausschluss begründen.
-3. Offenheits-Tabelle und Bezugsdatum oben aktualisieren; der Build prüft
-   Positionen, Summen und Schema hart (FR-017). Abweichungen sind ein Befund,
-   kein stiller Import.
+1. **Neue Rechnungsjahr-Auswahl in der EFV-Datenbank** ([Link](https://www.data.finance.admin.ch/superset/dashboard/subventionen/)):
+   Regeln in `SUBSIDIES` (`scripts/build_data.py`) und die Regeltabelle oben
+   synchron nachziehen; `meta.subsidies.dataYear` folgt dem Rechnungsjahr.
+   Querverweis gegen die Botschaft zur Staatsrechnung (z. B. Direktzahlungen
+   Landwirtschaft) für die Plausibilität.
+2. **Definition und Ausschlüsse:** Die enge Definition bleibt Massgabe; neue
+   oder wegfallende Subventionskredite nur bei privater Empfängerbasis
+   aufnehmen und Ausschlüsse begründen. Publikationsstand, Betragsjahr (derzeit
+   2025) und Übernahme-Datum (Bezugsdatum oben) als Prüfposten festhalten.
+3. **Offenheit:** Die Offenheits-Tabelle je Aufgabengebiet oben gegen die
+   EFV-Datenbank aktualisieren. Einen Fussnoten-Eintrag `subsidiesOpenness`
+   gibt es bewusst nicht: Es steht kein einzelnes amtliches Kontrolltotal der
+   engen Definition zur Verfügung (Design-Entscheid #21, TC-SUB-307); die
+   Differenz je Aufgabengebiet ist der dokumentierte Offenheits-Ausweis.
+4. Der Build prüft Positionen, Schema und Bandsummen hart (FR-017/FR-011).
+   Abweichungen sind ein Befund, kein stiller Import.

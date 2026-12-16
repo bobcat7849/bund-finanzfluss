@@ -17,6 +17,7 @@ import {
   describeOriginNote,
   describeSubsidies,
   describeSubsidyNote,
+  subsidyAmountFor,
 } from "./main.js";
 import { STRINGS } from "./strings.js";
 import { bandTooltip } from "./tooltips.js";
@@ -425,4 +426,34 @@ test("TC-SUB-308 (FR-016) #subsidy-note nur im Ausgaben-Fokus mit Subventionen",
     true,
   );
   assert.equal(visible.text, STRINGS.subsidyNote(3193.3, meta.source, meta.dataYear));
+});
+
+test("Review #21: subsidyAmountFor aggregiert Bänder und subsidiesSmall-Fussnote", () => {
+  const budget = subsidyBudget();
+  budget.footnotes = [
+    {
+      kind: "subsidiesSmall",
+      title: "Subventionen unter 100 Mio. CHF",
+      total: 86.4,
+      items: [
+        {
+          expenseGroup: "Kultur und Freizeit",
+          expenseChild: "Kulturförderung",
+          amount: 60.0,
+          note: "Filmförderung",
+        },
+        {
+          expenseGroup: "Kultur und Freizeit",
+          expenseChild: "Kulturförderung",
+          amount: 26.4,
+          note: "Literaturförderung",
+        },
+      ],
+    },
+  ];
+  assert.equal(subsidyAmountFor(budget, "Kultur und Freizeit"), 86.4);
+  assert.equal(subsidyAmountFor(budget, "Landwirtschaft und Ernährung"), 20);
+  assert.equal(subsidyAmountFor(budget, "Verkehr"), 0);
+  // Legende zählt weiterhin die deklarierte Gesamtsumme (alle Regeln).
+  assert.equal(describeSubsidies(budget).total, 20);
 });

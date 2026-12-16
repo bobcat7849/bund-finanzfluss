@@ -1154,15 +1154,15 @@ test("TC-SUB-209 (FR-016) Aggregation je Position und Gebiet", () => {
   assert.equal(computed.total, 20);
 });
 
-test("TC-SUB-211 (FR-016) Gebiets-Label: Marker und Regeln, Name unverändert", () => {
+test("TC-SUB-211 (FR-016) Gebiets-Label: Marker und Name unverändert", () => {
   const model = buildModel(budgetWithSubsidies({ sozial: 12, verkehr: 0 }));
   const affected = model.labels.find(
     (label) => label.kind === "expense" && label.name === "Soziale Wohlfahrt",
   );
   assert.equal(affected.subsidy, true);
   assert.equal(affected.subsidyAmount, 12);
-  assert.equal(affected.rules.length, 1);
   assert.equal(affected.name, "Soziale Wohlfahrt");
+  assert.ok(!("rules" in affected), "Regeln liegen am Kanten-Band, nicht am Label");
   const unaffected = model.labels.find(
     (label) => label.kind === "expense" && label.name === "Verkehr",
   );

@@ -13,7 +13,7 @@
 import { chartAvailable, createChart } from "./chart.js";
 import { mio, percent, round1, signedMio } from "./format.js";
 import { createLabels } from "./labels.js";
-import { buildModel } from "./model.js";
+import { buildModel, computeSubsidies } from "./model.js";
 import { STRINGS } from "./strings.js";
 
 /** Einnahme der MWST-Zweckbindungen (FR-012). */
@@ -63,13 +63,12 @@ export function describeSubsidies(budget, strings = STRINGS) {
   const totals = (budget && budget.totals) || {};
   const expenses = Number(totals.expenses) || 0;
   const meta = (budget && budget.meta && budget.meta.subsidies) || {};
-  const rules = Array.isArray(budget && budget.subsidies) ? budget.subsidies : [];
   const total =
     typeof (budget && budget.subsidiesTotal) === "number"
       ? budget.subsidiesTotal
       : typeof meta.total === "number"
         ? meta.total
-        : round1(rules.reduce((sum, rule) => sum + (Number(rule && rule.amount) || 0), 0));
+        : computeSubsidies(budget).total;
   if (!(total > 0)) return null;
   const definition = meta.definition || strings.subsidyDefinition;
   return {
@@ -239,12 +238,11 @@ export function describeSubsidyNote(meta, focus, amount = 0, strings = STRINGS) 
  * @param {string} groupName
  * @returns {number}
  */
-function subsidyAmountFor(budget, groupName) {
-  let total = 0;
-  const rules = Array.isArray(budget && budget.subsidies) ? budget.subsidies : [];
-  for (const rule of rules) {
-    if (rule && rule.expenseGroup === groupName) total += Number(rule.amount) || 0;
-  }
+export function subsidyAmountFor(budget, groupName) {
+  // Bänder aus der gemeinsamen Modell-Aggregation; die Kleinstregeln stehen
+  // nur in der Fussnote `subsidiesSmall` und werden hier bewusst lokal ergänzt.
+  const area = computeSubsidies(budget).byGroup[groupName];
+  let total = area ? area.amount : 0;
   const footnotes = Array.isArray(budget && budget.footnotes) ? budget.footnotes : [];
   for (const footnote of footnotes) {
     if (!footnote || footnote.kind !== "subsidiesSmall") continue;

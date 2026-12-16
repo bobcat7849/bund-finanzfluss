@@ -70,7 +70,6 @@
  * @property {boolean} [estimate] Schätzungs-Marker (FR-018; Text/Farbe in #17)
  * @property {boolean} [subsidy] Subventions-Marker der Gebiets-Bezeichnung (FR-016)
  * @property {number} [subsidyAmount] Subventionsanteil des Gebiets (FR-016)
- * @property {Array<Object>} [rules] Subventionsregeln der Gebiets-Bezeichnung (FR-016)
  */
 
 import { amount, percent, round1 } from "./format.js";
@@ -517,7 +516,6 @@ export function buildOverview(budget) {
     if (hasSubsidy) {
       extra.subsidy = true;
       extra.subsidyAmount = subsidyAmount;
-      extra.rules = subsidy.rules;
     }
     labels.push(makeLabel("expense", group.name, group.value, "right", extra));
   }

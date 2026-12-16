@@ -89,7 +89,7 @@ export const STRINGS = Object.freeze({
   /** Marker für Schätzungs-Bezeichnungen (FR-015/FR-018, ADR-0004). */
   estimate: Object.freeze({ marker: ESTIMATE_MARKER }),
 
-  /** Marker für Gebiete mit Subventionsanteil (FR-016). */
+  /** Marker für Gebiete mit Subventionsband (≥ 100 Mio., FR-016). */
   subsidy: Object.freeze({ marker: SUBSIDY_MARKER }),
 
   subsidyDefinition:

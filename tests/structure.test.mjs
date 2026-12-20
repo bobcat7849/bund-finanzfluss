@@ -9,7 +9,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { existsSync, readFileSync } from "node:fs";
 
-import { boot, readBudget } from "../js/main.js";
+import { boot, describeStateChrome, readBudget } from "../js/main.js";
 import { nodeTooltipData } from "../js/labels.js";
 import { nodeTooltip } from "../js/tooltips.js";
 import { PALETTE } from "../js/chart.js";
@@ -424,6 +424,77 @@ test("TC-SUB-309 (NFR-006) Subventions-Token: PALETTE, Kontrast, README", () => 
   const readme = read("../README.md");
   assert.match(readme, /\| Subventionsband `--subsidy-band` auf Chart-Fläche/);
   assert.match(readme, /\| Subventionsband `--subsidy-band` auf grauem Fluss/);
+});
+
+test("FR-019 (Gesamtstaat) Umschalter, Hinweis und Chrome", () => {
+  assert.ok(HTML.includes('id="view-bund"'), "Bund-Umschalter fehlt");
+  assert.ok(HTML.includes('id="view-state"'), "Gesamtstaat-Umschalter fehlt");
+  assert.ok(HTML.includes('id="ebene-note"'), "Ebenen-Hinweis fehlt");
+  assert.ok(
+    HTML.includes("Bundesebene — Kantone, Gemeinden und Sozialversicherungen nicht dargestellt"),
+  );
+  const chrome = describeStateChrome({
+    year: 2024,
+    totals: { income: 266196.6, expenses: 262942.8 },
+  });
+  assert.match(chrome.eyebrow, /Finanzstatistik 2024/);
+  assert.match(chrome.sourceLine, /EFV, Finanzstatistik 2024/);
+  assert.equal(chrome.income, "266'196.6 Mio. CHF");
+  assert.equal(chrome.expenses, "262'942.8 Mio. CHF");
+  assert.equal(chrome.saldo, "+3'253.8 Mio. CHF");
+});
+
+test("FR-019 (Gesamtstaat) Umschalten zeigt Finanzstatistik-Chrome", () => {
+  const nodes = new Map();
+  const doc = {
+    defaultView: undefined,
+    getElementById(id) {
+      if (!nodes.has(id)) {
+        nodes.set(id, {
+          id,
+          textContent: "",
+          hidden: true,
+          attrs: {},
+          handlers: {},
+          addEventListener(type, fn) {
+            this.handlers[type] = fn;
+          },
+          setAttribute(key, value) {
+            this.attrs[key] = value;
+          },
+        });
+      }
+      return nodes.get(id);
+    },
+  };
+  const state = {
+    year: 2024,
+    totals: { income: 200, expenses: 190 },
+    levels: [
+      { id: "bund", name: "Bund", income: 100, expenses: 90 },
+      { id: "ktn", name: "Kantone", income: 60, expenses: 65 },
+      { id: "gdn", name: "Gemeinden", income: 25, expenses: 20 },
+      { id: "sv", name: "Sozialversicherungen", income: 15, expenses: 15 },
+    ],
+    income: { bund: { "Steuern und Beiträge": 100 } },
+    expenses: { bund: { "Soziale Sicherheit": 90 } },
+    transfers: [{ source: "bund", target: "ktn", value: 10 }],
+  };
+  boot(doc, { ...BUDGET_FIXTURE, state });
+  nodes.get("view-state").handlers.click();
+  assert.equal(
+    nodes.get("eyebrow").textContent,
+    "Finanzstatistik 2024 · Bund, Kantone, Gemeinden und Sozialversicherungen",
+  );
+  assert.equal(nodes.get("kpi-income").textContent, "200.0 Mio. CHF");
+  assert.equal(
+    nodes.get("foot-source").textContent,
+    "Quelle: EFV, Finanzstatistik 2024 (FS-Modell) · Transfermatrix · Werte in Mio. CHF",
+  );
+  assert.equal(nodes.get("ebene-note").hidden, true);
+  nodes.get("view-bund").handlers.click();
+  assert.equal(nodes.get("eyebrow").textContent, "Bundesfinanzen · Staatsrechnung 2025");
+  assert.equal(nodes.get("ebene-note").hidden, false);
 });
 
 test("TC-SUB-312 (FR-016/C-008) Quellenzeile unangetastet", () => {

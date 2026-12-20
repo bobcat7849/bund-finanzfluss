@@ -1504,5 +1504,135 @@ const BUDGET = {
       "positionValue": 1906.3
     }
   ],
-  "subsidiesTotal": 3976.6
+  "subsidiesTotal": 3976.6,
+  "state": {
+    "year": 2024,
+    "source": "EFV, Finanzstatistik 2024 (FS-Modell)",
+    "sourceUrl": "https://www.data.finance.admin.ch/superset/dashboard/finanzstatistik_national/",
+    "totals": {
+      "income": 266196.6,
+      "expenses": 262942.8
+    },
+    "levels": [
+      {
+        "id": "bund",
+        "name": "Bund",
+        "income": 86545.1,
+        "expenses": 86385.4
+      },
+      {
+        "id": "ktn",
+        "name": "Kantone",
+        "income": 109186.5,
+        "expenses": 109595.2
+      },
+      {
+        "id": "gdn",
+        "name": "Gemeinden",
+        "income": 59104.0,
+        "expenses": 60855.6
+      },
+      {
+        "id": "sv",
+        "name": "Sozialversicherungen",
+        "income": 77471.7,
+        "expenses": 72217.5
+      }
+    ],
+    "income": {
+      "bund": {
+        "Steuern und Beiträge": 80343.9,
+        "Regalien, Gebühren und Entgelte": 2785.8,
+        "Transfers von Privaten und Ausland": 260.9,
+        "Übrige und Finanzeinnahmen": 2507.7
+      },
+      "ktn": {
+        "Steuern und Beiträge": 56852.4,
+        "Regalien, Gebühren und Entgelte": 9623.8,
+        "Transfers von Privaten und Ausland": 548.7,
+        "Übrige und Finanzeinnahmen": 4560.1
+      },
+      "gdn": {
+        "Steuern und Beiträge": 36120.0,
+        "Regalien, Gebühren und Entgelte": 10018.1,
+        "Transfers von Privaten und Ausland": 1013.5,
+        "Übrige und Finanzeinnahmen": 4169.5
+      },
+      "sv": {
+        "Steuern und Beiträge": 55394.0,
+        "Regalien, Gebühren und Entgelte": 985.7,
+        "Transfers von Privaten und Ausland": 2.0,
+        "Übrige und Finanzeinnahmen": 1010.5
+      }
+    },
+    "expenses": {
+      "bund": {
+        "Allgemeine Verwaltung und Ausland": 6815.5,
+        "Öffentliche Sicherheit und Verteidigung": 7163.3,
+        "Bildung und Forschung": 4870.9,
+        "Kultur, Sport und Freizeit": 2171.8,
+        "Gesundheit": 291.9,
+        "Soziale Sicherheit": 1707.4,
+        "Verkehr und Nachrichten": 8696.0,
+        "Umwelt und Raumordnung": 582.4,
+        "Landwirtschaft, Energie und Wirtschaft": 3243.6,
+        "Finanzen und Steuern": 2488.7
+      },
+      "ktn": {
+        "Allgemeine Verwaltung und Ausland": 5734.0,
+        "Öffentliche Sicherheit und Verteidigung": 9531.2,
+        "Bildung und Forschung": 29522.8,
+        "Kultur, Sport und Freizeit": 2070.6,
+        "Gesundheit": 16243.5,
+        "Soziale Sicherheit": 23208.0,
+        "Verkehr und Nachrichten": 6156.7,
+        "Umwelt und Raumordnung": 1513.0,
+        "Landwirtschaft, Energie und Wirtschaft": 5207.7,
+        "Finanzen und Steuern": 1778.4
+      },
+      "gdn": {
+        "Allgemeine Verwaltung und Ausland": 6005.0,
+        "Öffentliche Sicherheit und Verteidigung": 3397.2,
+        "Bildung und Forschung": 13534.2,
+        "Kultur, Sport und Freizeit": 4118.5,
+        "Gesundheit": 2602.2,
+        "Soziale Sicherheit": 8426.5,
+        "Verkehr und Nachrichten": 4781.6,
+        "Umwelt und Raumordnung": 5441.8,
+        "Landwirtschaft, Energie und Wirtschaft": 2396.1,
+        "Finanzen und Steuern": 1503.6
+      },
+      "sv": {
+        "Soziale Sicherheit": 71503.3,
+        "Finanzen und Steuern": 235.4
+      }
+    },
+    "transfers": [
+      {
+        "source": "bund",
+        "target": "ktn",
+        "value": 27873.6
+      },
+      {
+        "source": "bund",
+        "target": "gdn",
+        "value": 0.1
+      },
+      {
+        "source": "bund",
+        "target": "sv",
+        "value": 19833.2
+      },
+      {
+        "source": "gdn",
+        "target": "ktn",
+        "value": 866.1
+      },
+      {
+        "source": "sv",
+        "target": "ktn",
+        "value": 232.4
+      }
+    ]
+  }
 };

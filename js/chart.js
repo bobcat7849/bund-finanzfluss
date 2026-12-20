@@ -46,6 +46,9 @@ const NODE_COLORS = Object.freeze({
   summary: PALETTE.expense,
   sonderrechnung: PALETTE.rest,
   hidden: PALETTE.rest,
+  pool: PALETTE.bund,
+  "state-income": PALETTE.income,
+  "state-expense": PALETTE.expense,
 });
 
 const DEPTH_BY_SIDE = Object.freeze({ income: 0, center: 1, expense: 2 });
@@ -96,7 +99,7 @@ function nodeData(node) {
   return {
     name: node.id,
     value: node.value,
-    depth: DEPTH_BY_SIDE[node.side] ?? 1,
+    depth: Number.isFinite(node.depth) ? node.depth : (DEPTH_BY_SIDE[node.side] ?? 1),
     kind: node.kind,
     display: node.name,
     node,
@@ -149,7 +152,9 @@ function edgeData(edge) {
  * @param {Array<Record<string, any>>} links
  */
 function balanceCenter(data, links) {
-  const centers = data.filter((node) => node.kind === "bund" || node.kind === "focus");
+  const centers = data.filter(
+    (node) => node.kind === "bund" || node.kind === "focus" || node.kind === "pool",
+  );
   if (!centers.length) return;
 
   const inflow = new Map();
@@ -163,10 +168,11 @@ function balanceCenter(data, links) {
     const diff = round1((inflow.get(center.name) || 0) - (outflow.get(center.name) || 0));
     if (Math.abs(diff) <= EPSILON) continue;
     const restId = "hidden:rest:" + center.name;
+    const centerDepth = Number.isFinite(center.depth) ? center.depth : 1;
     data.push({
       name: restId,
       value: Math.abs(diff),
-      depth: diff > 0 ? 2 : 0,
+      depth: diff > 0 ? centerDepth + 1 : Math.max(0, centerDepth - 1),
       kind: "hidden",
       display: "",
       silent: true,

@@ -233,7 +233,13 @@ export function nodeTooltipData(model, node) {
   };
   if (node.origin) payload.origin = node.origin;
 
-  if (node.kind === "bund") {
+  if (node.kind === "state-income") {
+    payload.total = totals.income;
+  } else if (node.kind === "state-expense") {
+    payload.total = totals.expenses;
+  } else if (node.kind === "pool") {
+    // Ebenen-Pool: Betrag ohne Anteil am Seiten-Total
+  } else if (node.kind === "bund") {
     payload.income = totals.income;
     payload.expenses = totals.expenses;
     payload.earmarked = Math.round(

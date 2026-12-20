@@ -35,6 +35,36 @@
   line-height: 1.45;
 }
 
+/* Ansichts-Umschalter (FR-019) und Ebenen-Hinweis der Bundesansicht. */
+.views {
+  display: flex;
+  gap: 6px;
+  margin: 8px 0;
+}
+
+.views__btn {
+  padding: 4px 10px;
+  border: 1px solid var(--rule);
+  border-radius: 4px;
+  background: var(--panel);
+  color: var(--ink);
+  font: inherit;
+  font-size: 0.85rem;
+  cursor: pointer;
+}
+
+.views__btn[aria-pressed="true"] {
+  border-color: var(--ink);
+  background: var(--ink);
+  color: #ffffff;
+}
+
+.ebene-note {
+  margin: 4px 0 0;
+  color: var(--muted);
+  font-size: 0.85rem;
+}
+
 /* ---------- Label-Overlay ---------- */
 
 .labels {

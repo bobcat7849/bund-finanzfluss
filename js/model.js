@@ -825,3 +825,157 @@ export function buildModel(budget, focus) {
     ? buildExpenseFocus(budget, focus.name)
     : buildIncomeFocus(budget, focus.name);
 }
+
+/**
+ * FR-019: Gesamtstaat-Ansicht aus dem dokumentierten Finanzstatistik-Auszug.
+ * Einnahmen und Ausgaben sind bereits um die Transfers zwischen den Ebenen
+ * bereinigt; die saldierten Transfers werden je Ebenenpaar einmal als Kante
+ * gezeichnet (aus dem «Staat»-Total abgestimmt, FR-011). Ebenen-Pools liegen
+ * nach Transferrichtung gestaffelt, damit der Graph zyklusfrei bleibt.
+ * @param {Record<string, any> | null | undefined} state
+ * @returns {Record<string, any> | null}
+ */
+export function buildStateOverview(state) {
+  if (!state || !Array.isArray(state.levels) || !state.levels.length) return null;
+  const levels = state.levels;
+  const income = state.income || {};
+  const expenses = state.expenses || {};
+  const transfers = Array.isArray(state.transfers) ? state.transfers : [];
+  const nodes = [];
+  const edges = [];
+  const labels = [];
+  const poolId = (id) => nodeId("state-pool:", id);
+  const incomeId = (name) => nodeId("state-income:", name);
+  const expenseId = (name) => nodeId("state-expense:", name);
+  const incomeNames = [];
+  const expenseNames = [];
+  for (const level of levels) {
+    for (const name of Object.keys(income[level.id] || {})) {
+      if (!incomeNames.includes(name)) incomeNames.push(name);
+    }
+    for (const name of Object.keys(expenses[level.id] || {})) {
+      if (!expenseNames.includes(name)) expenseNames.push(name);
+    }
+  }
+
+  for (const name of incomeNames) {
+    let total = 0;
+    for (const level of levels) {
+      const value = round1((income[level.id] || {})[name] || 0);
+      if (value > FLOW_EPSILON) {
+        edges.push({
+          source: incomeId(name),
+          target: poolId(level.id),
+          value,
+          kind: "state-flow",
+        });
+        total = add(total, value);
+      }
+    }
+    if (total > FLOW_EPSILON) {
+      nodes.push({
+        id: incomeId(name),
+        name,
+        value: total,
+        kind: "state-income",
+        side: "income",
+        depth: 0,
+      });
+      labels.push(makeLabel("state-income", name, total, "left", { id: incomeId(name) }));
+    }
+  }
+
+  for (const name of expenseNames) {
+    let total = 0;
+    for (const level of levels) {
+      const value = round1((expenses[level.id] || {})[name] || 0);
+      if (value > FLOW_EPSILON) {
+        edges.push({
+          source: poolId(level.id),
+          target: expenseId(name),
+          value,
+          kind: "state-flow",
+        });
+        total = add(total, value);
+      }
+    }
+    if (total > FLOW_EPSILON) {
+      nodes.push({
+        id: expenseId(name),
+        name,
+        value: total,
+        kind: "state-expense",
+        side: "expense",
+        depth: 4,
+      });
+      labels.push(makeLabel("state-expense", name, total, "right", { id: expenseId(name) }));
+    }
+  }
+
+  const depth = {};
+  for (const level of levels) depth[level.id] = 1;
+  for (const transfer of transfers) {
+    if (!(transfer && transfer.value > FLOW_EPSILON)) continue;
+    edges.push({
+      source: poolId(transfer.source),
+      target: poolId(transfer.target),
+      value: round1(transfer.value),
+      kind: "transfer",
+    });
+  }
+  for (let pass = 0; pass < levels.length; pass += 1) {
+    for (const transfer of transfers) {
+      if (!(transfer && transfer.value > FLOW_EPSILON)) continue;
+      if (depth[transfer.source] && depth[transfer.target]) {
+        depth[transfer.target] = Math.max(
+          depth[transfer.target],
+          depth[transfer.source] + 1,
+        );
+      }
+    }
+  }
+
+  const inflow = {};
+  const outflow = {};
+  for (const edge of edges) {
+    outflow[edge.source] = add(outflow[edge.source] || 0, edge.value);
+    inflow[edge.target] = add(inflow[edge.target] || 0, edge.value);
+  }
+  for (const level of levels) {
+    const id = poolId(level.id);
+    const value = round1(Math.max(inflow[id] || 0, outflow[id] || 0));
+    nodes.push({
+      id,
+      name: level.name,
+      value,
+      kind: "pool",
+      side: "center",
+      depth: depth[level.id] || 1,
+    });
+    labels.push(makeLabel("pool", level.name, value, "center", { id }));
+  }
+
+  return {
+    mode: "state",
+    focus: null,
+    totals: {
+      income: round1(state.totals && state.totals.income),
+      expenses: round1(state.totals && state.totals.expenses),
+      saldo: round1(
+        ((state.totals && state.totals.income) || 0) -
+          ((state.totals && state.totals.expenses) || 0),
+      ),
+    },
+    nodes,
+    edges,
+    bands: [],
+    bandGroups: {},
+    outBySource: {},
+    byExpense: {},
+    labels,
+    excerpt: null,
+    flows: null,
+    residual: null,
+    hiddenRest: 0,
+  };
+}

@@ -128,6 +128,106 @@ SUBSIDY_DEFINITION = (
 )
 SUBSIDY_BAND_MIN = 100.0
 
+# FR-019/FR-011: dokumentierter Auszug der EFV-Finanzstatistik 2024 (FS-Modell),
+# Werte in Mio. CHF; interne Transfers zwischen den Ebenen saldiert. Kontrolltotal
+# «Staat»: Einnahmen 266'196.6 / Ausgaben 262'942.8.
+STATE_SOURCE = "EFV, Finanzstatistik 2024 (FS-Modell)"
+STATE_SOURCE_URL = (
+    "https://www.data.finance.admin.ch/superset/dashboard/finanzstatistik_national/"
+)
+STATE = {
+    "year": 2024,
+    "source": STATE_SOURCE,
+    "sourceUrl": STATE_SOURCE_URL,
+    "totals": {"income": 266196.6, "expenses": 262942.8},
+    "levels": [
+        {"id": "bund", "name": "Bund", "income": 86545.1, "expenses": 86385.4},
+        {"id": "ktn", "name": "Kantone", "income": 109186.5, "expenses": 109595.2},
+        {"id": "gdn", "name": "Gemeinden", "income": 59104.0, "expenses": 60855.6},
+        {
+            "id": "sv",
+            "name": "Sozialversicherungen",
+            "income": 77471.7,
+            "expenses": 72217.5,
+        },
+    ],
+    "income": {
+        "bund": {
+            "Steuern und Beiträge": 80343.9,
+            "Regalien, Gebühren und Entgelte": 2785.8,
+            "Transfers von Privaten und Ausland": 260.9,
+            "Übrige und Finanzeinnahmen": 2507.7,
+        },
+        "ktn": {
+            "Steuern und Beiträge": 56852.4,
+            "Regalien, Gebühren und Entgelte": 9623.8,
+            "Transfers von Privaten und Ausland": 548.7,
+            "Übrige und Finanzeinnahmen": 4560.1,
+        },
+        "gdn": {
+            "Steuern und Beiträge": 36120.0,
+            "Regalien, Gebühren und Entgelte": 10018.1,
+            "Transfers von Privaten und Ausland": 1013.5,
+            "Übrige und Finanzeinnahmen": 4169.5,
+        },
+        "sv": {
+            "Steuern und Beiträge": 55394.0,
+            "Regalien, Gebühren und Entgelte": 985.7,
+            "Transfers von Privaten und Ausland": 2.0,
+            "Übrige und Finanzeinnahmen": 1010.5,
+        },
+    },
+    "expenses": {
+        "bund": {
+            "Allgemeine Verwaltung und Ausland": 6815.5,
+            "Öffentliche Sicherheit und Verteidigung": 7163.3,
+            "Bildung und Forschung": 4870.9,
+            "Kultur, Sport und Freizeit": 2171.8,
+            "Gesundheit": 291.9,
+            "Soziale Sicherheit": 1707.4,
+            "Verkehr und Nachrichten": 8696.0,
+            "Umwelt und Raumordnung": 582.4,
+            "Landwirtschaft, Energie und Wirtschaft": 3243.6,
+            "Finanzen und Steuern": 2488.7,
+        },
+        "ktn": {
+            "Allgemeine Verwaltung und Ausland": 5734.0,
+            "Öffentliche Sicherheit und Verteidigung": 9531.2,
+            "Bildung und Forschung": 29522.8,
+            "Kultur, Sport und Freizeit": 2070.6,
+            "Gesundheit": 16243.5,
+            "Soziale Sicherheit": 23208.0,
+            "Verkehr und Nachrichten": 6156.7,
+            "Umwelt und Raumordnung": 1513.0,
+            "Landwirtschaft, Energie und Wirtschaft": 5207.7,
+            "Finanzen und Steuern": 1778.4,
+        },
+        "gdn": {
+            "Allgemeine Verwaltung und Ausland": 6005.0,
+            "Öffentliche Sicherheit und Verteidigung": 3397.2,
+            "Bildung und Forschung": 13534.2,
+            "Kultur, Sport und Freizeit": 4118.5,
+            "Gesundheit": 2602.2,
+            "Soziale Sicherheit": 8426.5,
+            "Verkehr und Nachrichten": 4781.6,
+            "Umwelt und Raumordnung": 5441.8,
+            "Landwirtschaft, Energie und Wirtschaft": 2396.1,
+            "Finanzen und Steuern": 1503.6,
+        },
+        "sv": {
+            "Soziale Sicherheit": 71503.3,
+            "Finanzen und Steuern": 235.4,
+        },
+    },
+    "transfers": [
+        {"source": "bund", "target": "ktn", "value": 27873.6},
+        {"source": "bund", "target": "gdn", "value": 0.1},
+        {"source": "bund", "target": "sv", "value": 19833.2},
+        {"source": "gdn", "target": "ktn", "value": 866.1},
+        {"source": "sv", "target": "ktn", "value": 232.4},
+    ],
+}
+
 
 def _rule(
     anchor,
@@ -934,6 +1034,38 @@ def require_sum(label, total, base):
         )
 
 
+def validate_state(state):
+    """FR-011/FR-019: Gesamtstaat-Summen gegen das amtliche «Staat»-Total."""
+    if not isinstance(state, dict):
+        raise BuildError("Gesamtstaat: Daten fehlen")
+    levels = state.get("levels") or []
+    ids = [level.get("id") for level in levels]
+    if len(ids) != 4 or len(set(ids)) != 4:
+        raise BuildError("Gesamtstaat: vier Ebenen erwartet")
+    totals = state.get("totals") or {}
+    income = state.get("income") or {}
+    expenses = state.get("expenses") or {}
+    income_total = round(sum(sum(cat.values()) for cat in income.values()), 1)
+    expense_total = round(sum(sum(cat.values()) for cat in expenses.values()), 1)
+    require_sum("Gesamtstaat Einnahmen", income_total, totals.get("income", 0))
+    require_sum("Gesamtstaat Ausgaben", expense_total, totals.get("expenses", 0))
+    gross_income = round(sum(level.get("income", 0) for level in levels), 1)
+    gross_expenses = round(sum(level.get("expenses", 0) for level in levels), 1)
+    require_sum(
+        "Gesamtstaat interne Transfers",
+        round(gross_income - income_total, 1),
+        round(gross_expenses - expense_total, 1),
+    )
+    for transfer in state.get("transfers") or []:
+        source = transfer.get("source")
+        target = transfer.get("target")
+        if source not in ids or target not in ids or source == target:
+            raise BuildError("Gesamtstaat: ungültiger Transfer")
+        if not (transfer.get("value", 0) > 0):
+            raise BuildError("Gesamtstaat: Transferbetrag muss positiv sein")
+    return state
+
+
 def load_chf_rows(csv_path):
     """Alle CHF-Zeilen mit Wert; leere Werte und andere Einheiten entfallen."""
     csv_path = Path(csv_path)
@@ -1278,6 +1410,11 @@ def attach_subsidies(budget):
         ]
 
 
+def attach_state(budget):
+    """FR-019/FR-011: dokumentierten Finanzstatistik-Auszug prüfen und anhängen."""
+    budget["state"] = validate_state(STATE)
+
+
 def mwst_origin():
     """FR-015/NFR-002: Herkunfts-Angabe jedes MWST-Kindes."""
     return {
@@ -1514,6 +1651,7 @@ def build(csv_path, out_path):
     attach_earmarks(budget, year_rows)
     budget["footnotes"] = FOOTNOTES
     attach_subsidies(budget)
+    attach_state(budget)
 
     write_output(budget, out_path, Path(csv_path).name)
     return budget

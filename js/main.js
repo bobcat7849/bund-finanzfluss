@@ -13,7 +13,7 @@
 import { chartAvailable, createChart } from "./chart.js";
 import { mio, percent, round1, signedMio } from "./format.js";
 import { createLabels } from "./labels.js";
-import { buildModel, computeSubsidies } from "./model.js";
+import { buildModel, buildStateOverview, computeSubsidies } from "./model.js";
 import { STRINGS } from "./strings.js";
 
 /** Einnahme der MWST-Zweckbindungen (FR-012). */
@@ -185,6 +185,30 @@ export function describeChrome(budget, strings = STRINGS) {
     sourceLine: strings.sourceLine(label, meta.unit || strings.unit),
     crumb: strings.crumbLevel1,
     hint: strings.hint,
+    backHidden: true,
+  };
+}
+
+/**
+ * Chrome der Gesamtstaat-Ansicht (FR-019): Jahr und Quelle der
+ * EFV-Finanzstatistik, Werte in Mio. CHF.
+ * @param {Record<string, any>} state
+ * @param {typeof STRINGS} [strings]
+ * @returns {Record<string, any>}
+ */
+export function describeStateChrome(state, strings = STRINGS) {
+  const totals = (state && state.totals) || {};
+  const income = Number(totals.income) || 0;
+  const expenses = Number(totals.expenses) || 0;
+  const year = (state && state.year) || "";
+  return {
+    eyebrow: strings.stateEyebrow(year),
+    income: mio(income),
+    expenses: mio(expenses),
+    saldo: signedMio(round1(income - expenses)),
+    sourceLine: strings.stateSourceLine(year, strings.unit),
+    crumb: strings.crumbLevel1,
+    hint: strings.stateHint,
     backHidden: true,
   };
 }
@@ -398,6 +422,9 @@ export function boot(
   const byId = (id) => (typeof doc.getElementById === "function" ? doc.getElementById(id) : null);
   const elements = {
     eyebrow: byId("eyebrow"),
+    viewBund: byId("view-bund"),
+    viewState: byId("view-state"),
+    ebeneNote: byId("ebene-note"),
     income: byId("kpi-income"),
     expenses: byId("kpi-expenses"),
     saldo: byId("kpi-saldo"),
@@ -422,6 +449,7 @@ export function boot(
 
   fillChrome(elements, describeChrome(budget, strings));
   fillNotes(elements, describeNotes(budget, strings), doc);
+  const notesBaseHidden = Boolean(elements.notes && elements.notes.hidden);
 
   // Rider #5-A: der Boot-Pfad nutzt ausschliesslich `chartAvailable` aus
   // js/chart.js — inklusive `__echartsFailed` aus index.html.
@@ -436,9 +464,12 @@ export function boot(
   let labels = null;
   // TC-8.5: MWST-Bänder nennen die Offenheit aus BUDGET.footnotes im Tooltip.
   const view = applyOpenness(budget, strings);
+  const stateView = budget.state || null;
+  let mode = "bund";
   let model = buildModel(view);
 
   const focus = createFocusState((state) => {
+    if (mode === "state") return;
     fillFocus(elements, describeFocus(state, strings));
     toggle(elements.legend, Boolean(state));
     if (state) {
@@ -493,6 +524,57 @@ export function boot(
       // [#1.8] Touch: erster Tap auf einen Canvas-Knoten zeigt den Tooltip.
       if (labels) chart.onTapNode = (node, params) => labels.showNodeTip(node, params);
     }
+  }
+
+  /** @param {any} button @param {boolean} active */
+  function press(button, active) {
+    if (button && typeof button.setAttribute === "function") {
+      button.setAttribute("aria-pressed", active ? "true" : "false");
+    }
+  }
+
+  /** @param {"bund"|"state"} next */
+  function showMode(next) {
+    if (next === "state" && !stateView) return;
+    if (next === mode) return;
+    mode = next;
+    const isState = mode === "state";
+    if (isState) {
+      if (focus.focus) focus.leave();
+      toggle(elements.legend, true);
+      toggle(elements.notes, true);
+      toggle(elements.originNote, true);
+      toggle(elements.subsidyNote, true);
+      toggle(elements.ebeneNote, true);
+      const chrome = describeStateChrome(stateView, strings);
+      write(elements.eyebrow, chrome.eyebrow);
+      write(elements.income, chrome.income);
+      write(elements.expenses, chrome.expenses);
+      write(elements.saldo, chrome.saldo);
+      write(elements.sourceLine, chrome.sourceLine);
+      write(elements.crumb, chrome.crumb);
+      write(elements.hint, chrome.hint);
+      toggle(elements.back, true);
+      model = buildStateOverview(stateView) || model;
+    } else {
+      fillChrome(elements, describeChrome(budget, strings));
+      toggle(elements.legend, false);
+      toggle(elements.ebeneNote, false);
+      if (elements.notes) elements.notes.hidden = notesBaseHidden;
+      model = buildModel(view, null);
+    }
+    press(elements.viewBund, !isState);
+    press(elements.viewState, isState);
+    if (labels) labels.update(model);
+    if (chart) chart.render(model);
+  }
+
+  if (!stateView) toggle(elements.viewState, true);
+  if (elements.viewBund && typeof elements.viewBund.addEventListener === "function") {
+    elements.viewBund.addEventListener("click", () => showMode("bund"));
+  }
+  if (elements.viewState && typeof elements.viewState.addEventListener === "function") {
+    elements.viewState.addEventListener("click", () => showMode("state"));
   }
 
   return { budget, focus, chartAvailable: available, chart, labels };

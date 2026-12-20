@@ -85,6 +85,12 @@ export const STRINGS = Object.freeze({
 
   hint: "Klick auf eine Einnahme oder Ausgabe = Fokus",
   hintFocus: "Klick auf den Knoten = zurück",
+  stateEyebrow: (year) =>
+    `Finanzstatistik ${year} · Bund, Kantone, Gemeinden und Sozialversicherungen`,
+  stateSourceLine: (year, unit = UNIT) =>
+    `Quelle: EFV, Finanzstatistik ${year} (FS-Modell) · Transfermatrix · Werte in ${unit}`,
+  stateHint:
+    "Gesamtstaat: Transfers zwischen den Ebenen saldiert und nur einmal gezählt",
 
   /** Marker für Schätzungs-Bezeichnungen (FR-015/FR-018, ADR-0004). */
   estimate: Object.freeze({ marker: ESTIMATE_MARKER }),

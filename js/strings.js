@@ -85,8 +85,7 @@ export const STRINGS = Object.freeze({
 
   hint: "Klick auf eine Einnahme oder Ausgabe = Fokus",
   hintFocus: "Klick auf den Knoten = zurück",
-  stateEyebrow: (year) =>
-    `Finanzstatistik ${year} · Bund, Kantone, Gemeinden und Sozialversicherungen`,
+  stateEyebrow: (year) => `Finanzstatistik ${year} · Bund, Kantone und Gemeinden`,
   stateSourceLine: (year, unit = UNIT) =>
     `Quelle: EFV, Finanzstatistik ${year} (FS-Modell) · Transfermatrix · Werte in ${unit}`,
   stateHint:

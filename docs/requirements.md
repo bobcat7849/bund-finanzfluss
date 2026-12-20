@@ -1,9 +1,8 @@
 # Anforderungskatalog – bund-finanzfluss
 
 Öffentliche, statische Webseite, die den Bundeshaushalt (Bundesansicht) und den
-Gesamtstaat (Bund, Kantone, Gemeinden, Sozialversicherungen) als
-Sankey-Diagramm zeigt: Einnahmen links, Pools in der Mitte, Ausgaben rechts.
-Sprache der Oberfläche: Deutsch.
+Gesamtstaat (Bund, Kantone und Gemeinden) als Sankey-Diagramm zeigt: Einnahmen
+links, Pools in der Mitte, Ausgaben rechts. Sprache der Oberfläche: Deutsch.
 
 **Quellen und Rückverfolgung.** Grundlage sind die gesicherten Entscheidungen
 der Grilling-Session (Issue #1) und der validierte UI-Prototyp auf dem Branch
@@ -51,7 +50,7 @@ als weitere Datenbasis (C-002), FR-019.
 | FR-016 | Subventions-Bänder | Als Besucher/in möchte ich Subventionen als farbige Bänder innerhalb der betroffenen Aufgabengebiete sehen, mit einer Legende, die Definition, Gesamtbetrag und Anteil am Ausgaben-Total nennt — Bänder unter 100 Mio. CHF als Fussnote, Tooltips nennen Position, Betrag und Quelle jeder Regel —, damit ich auf einen Blick erkenne, wohin Subventionen fliessen, ohne Doppelzählung: die Summe der Subventionsbänder eines Aufgabengebiets übersteigt dessen Wert nicht. | Hoch | Offen | Issue #13 13.12.2026 |
 | FR-017 | Kuratierte Subventionsregeln | Als Betreuer/in möchte ich die Subventionsregeln — Position im Ausgabenbaum, Betrag, Quelle — im Build-Skript pflegen, vollständig verifiziert für die jeweils angezeigte Staatsrechnung (FR-010) gemäss docs/subsidies.md, und vom Build prüfen lassen, dass (a) jede Position in der CSV existiert und (b) die Bandsumme je Position den Positionswert nicht übersteigt (Toleranz per FR-011). Dargestellt werden finanzielle Subventionen an die Privatwirtschaft (enge Definition); die Breitdefinition der EFK (inkl. Beiträge an Sozialversicherungen) ist kein Teil der Darstellung. | Hoch | Offen | Issue #13 13.12.2026 |
 | FR-018 | Kuratierte Branchenschätzung DBSt juristisch | Als Betreuer/in möchte ich den Verteilungsschlüssel der direkten Bundessteuer juristischer Personen je Wirtschaftszweig (NOGA-Sektionen) im Build-Skript pflegen — bezogen auf das offizielle BFS-VGR-Produktionskonto «Produktionskonto nach Branchen» (Bruttowertschöpfungs-Anteile, bewusster User-Entscheid 13.12.2026 statt der schwächeren STATENT-Basis), mit Quelle, Methode und Datenjahr dokumentiert gemäss docs/branchen.md, vollständig verifiziert für die jeweils angezeigte Staatsrechnung (FR-010) — und vom Build prüfen lassen, dass (a) der Schlüssel 100 % ergibt und (b) die Summe der Branchenbeträge den Wert der direkten Bundessteuer juristischer Personen aus der OGD-CSV erreicht (Toleranz per FR-011), damit die Schätzung nachvollziehbar bleibt und nie als offizielle Steuerstatistik ausgewiesen wird. | Hoch | Offen | Issue #12 13.12.2026 |
-| FR-019 | Gesamtstaat-Ansicht | Als Besucher/in möchte ich per Umschalter eine Gesamtstaat-Ansicht öffnen: Pools für Bund, Kantone, Gemeinden und Sozialversicherungen, Einnahmen nach Art, Transfers zwischen den Ebenen einmal gezählt (EFV-Transfermatrix), Ausgaben nach Funktion, Datenjahr der neuesten gemeinsamen Finanzstatistik (derzeit 2024); die Bundesansicht bleibt und zeigt den Hinweis, dass Kantone, Gemeinden und Sozialversicherungen fehlen; die Summen der Ebenen abzüglich interner Transfers ergeben das amtliche «Staat»-Total. | Hoch | Offen | Issue #23 20.12.2026 |
+| FR-019 | Gesamtstaat-Ansicht | Als Besucher/in möchte ich per Umschalter eine Gesamtstaat-Ansicht öffnen: Pools für Bund, Kantone und Gemeinden, Einnahmen nach Art, Transfers zwischen den Ebenen einmal gezählt (EFV-Transfermatrix), Ausgaben nach Funktion (Schuldzinsen separat), Datenjahr der neuesten gemeinsamen Finanzstatistik (derzeit 2024); die Bundesansicht bleibt und zeigt den Hinweis, dass Kantone und Gemeinden fehlen; die Summen der Ebenen abzüglich interner Transfers ergeben das amtliche Kontrolltotal. | Hoch | Offen | Issue #23 20.12.2026 |
 
 ## Nicht-funktionale Anforderungen (NFR)
 
@@ -82,9 +81,9 @@ als weitere Datenbasis (C-002), FR-019.
 
 - Keine Anmeldung, keine Benutzerkonten, kein Backend, keine von Nutzern
   eingegebenen Daten (C-001).
-- Keine Einzelansicht von Kantonen, Gemeinden oder Sozialversicherungen;
-  die Gesamtstaat-Ansicht führt sie als je einen Pool. Die Bundesansicht
-  zeigt weiterhin nur den Bund.
+- Keine Einzelansicht von Kantonen und Gemeinden; die Gesamtstaat-Ansicht
+  führt sie als je einen Pool. Sozialversicherungen sind nicht dargestellt;
+  die Bundesansicht zeigt weiterhin nur den Bund.
 - Nur Deutsch; andere Sprachen sind möglich, aber nicht Teil von v1.
 - Kein Jahresvergleich über mehrere Jahre; möglich, aber nicht Teil von v1.
 - Keine Darstellung des Voranschlags oder der provisorischen Finanzstatistik.

@@ -1177,27 +1177,24 @@ test("TC-SUB-211 (FR-016) Gebiets-Label: Marker und Name unverändert", () => {
   assert.ok(!model.labels.some((label) => label.kind === "subsidy"));
 });
 
-test("FR-019 (Gesamtstaat) vier Pools, Transfers einmal, Summen aus Ebenen", () => {
+test("FR-019 (Gesamtstaat) drei Pools, Kantone/Gemeinden gleiche Ebene", () => {
   const state = {
     year: 2024,
     totals: { income: 200, expenses: 190 },
     levels: [
       { id: "bund", name: "Bund", income: 100, expenses: 90 },
       { id: "ktn", name: "Kantone", income: 60, expenses: 65 },
-      { id: "gdn", name: "Gemeinden", income: 25, expenses: 20 },
-      { id: "sv", name: "Sozialversicherungen", income: 15, expenses: 15 },
+      { id: "gdn", name: "Gemeinden", income: 40, expenses: 35 },
     ],
     income: {
-      bund: { "Steuern und Beiträge": 80, "Transfers von Privaten und Ausland": 20 },
+      bund: { "Steuern und Beiträge": 80, "Transfers von aussen": 20 },
       ktn: { "Steuern und Beiträge": 60 },
-      gdn: { "Steuern und Beiträge": 25 },
-      sv: { "Steuern und Beiträge": 15 },
+      gdn: { "Steuern und Beiträge": 40 },
     },
     expenses: {
       bund: { "Soziale Sicherheit": 90 },
       ktn: { "Bildung und Forschung": 65 },
-      gdn: { "Bildung und Forschung": 20 },
-      sv: { "Soziale Sicherheit": 15 },
+      gdn: { "Bildung und Forschung": 35 },
     },
     transfers: [
       { source: "bund", target: "ktn", value: 10 },
@@ -1209,20 +1206,21 @@ test("FR-019 (Gesamtstaat) vier Pools, Transfers einmal, Summen aus Ebenen", () 
   const pools = model.nodes.filter((node) => node.kind === "pool");
   assert.deepEqual(
     pools.map((node) => node.name),
-    ["Bund", "Kantone", "Gemeinden", "Sozialversicherungen"],
+    ["Bund", "Kantone", "Gemeinden"],
   );
   const depth = Object.fromEntries(pools.map((node) => [node.name, node.depth]));
-  assert.ok(depth.Kantone > depth.Bund);
-  assert.ok(depth.Gemeinden > depth.Kantone);
+  assert.equal(depth.Bund, 1);
+  assert.equal(depth.Kantone, 2);
+  assert.equal(depth.Gemeinden, 2);
   const transfers = model.edges.filter((edge) => edge.kind === "transfer");
   assert.equal(transfers.length, 2);
   const incomeEdges = model.edges.filter((edge) => edge.source.startsWith("state-income:"));
-  assert.equal(incomeEdges.length, 5);
+  assert.equal(incomeEdges.length, 4);
   assert.equal(round1(incomeEdges.reduce((sum, edge) => sum + edge.value, 0)), 200);
   const expenseEdges = model.edges.filter((edge) => edge.target.startsWith("state-expense:"));
   assert.equal(round1(expenseEdges.reduce((sum, edge) => sum + edge.value, 0)), 190);
   assert.equal(model.totals.income, 200);
   assert.equal(model.totals.expenses, 190);
-  assert.equal(model.labels.filter((label) => label.side === "center").length, 4);
+  assert.equal(model.labels.filter((label) => label.side === "center").length, 3);
   assert.equal(buildStateOverview(null), null);
 });

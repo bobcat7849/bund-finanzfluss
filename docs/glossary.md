@@ -24,5 +24,5 @@
 | Datenjahr | Jahr, auf das sich ein Statistikwert bezieht; darf bei der Herkunfts-Sicht vom Jahr der Staatsrechnung abweichen und wird im Diagramm benannt. | |
 | Subvention | Finanzielle Subvention im engen Sinn: Zahlung des Bundes an die Privatwirtschaft ohne unmittelbare gleichwertige Gegenleistung; Betrag, Position und Quelle je Regel kuratiert (FR-017). Beiträge an Sozialversicherungen sind keine Subventionen dieser Seite. | Finanzhilfe (unspezifisch), Subvention im EFK-Breitsinn |
 | Subventionsband | Farbiger Anteil innerhalb eines Aufgabengebiets, der als Subvention gilt; die Summe der Subventionsbänder eines Aufgabengebiets übersteigt dessen Wert nicht. | |
-| Gesamtstaat | Bund, Kantone, Gemeinden und Sozialversicherungen zusammen; in der Gesamtstaat-Ansicht je ein Pool, Transfers zwischen ihnen nur einmal gezählt. | |
-| Finanzstatistik | Jährliche EFV-Statistik über Bund, Kantone, Gemeinden und Sozialversicherungen; Datenbasis der Gesamtstaat-Ansicht, getrennt von der Staatsrechnung. | |
+| Gesamtstaat | Bund, Kantone und Gemeinden zusammen; in der Gesamtstaat-Ansicht je ein Pool, Transfers zwischen ihnen nur einmal gezählt. | |
+| Finanzstatistik | Jährliche EFV-Statistik über die öffentlichen Finanzen; Datenbasis der Gesamtstaat-Ansicht (Bund, Kantone, Gemeinden), getrennt von der Staatsrechnung. | |

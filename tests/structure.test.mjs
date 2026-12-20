@@ -430,9 +430,7 @@ test("FR-019 (Gesamtstaat) Umschalter, Hinweis und Chrome", () => {
   assert.ok(HTML.includes('id="view-bund"'), "Bund-Umschalter fehlt");
   assert.ok(HTML.includes('id="view-state"'), "Gesamtstaat-Umschalter fehlt");
   assert.ok(HTML.includes('id="ebene-note"'), "Ebenen-Hinweis fehlt");
-  assert.ok(
-    HTML.includes("Bundesebene — Kantone, Gemeinden und Sozialversicherungen nicht dargestellt"),
-  );
+  assert.ok(HTML.includes("Bundesebene — Kantone und Gemeinden nicht dargestellt"));
   const chrome = describeStateChrome({
     year: 2024,
     totals: { income: 266196.6, expenses: 262942.8 },
@@ -474,7 +472,6 @@ test("FR-019 (Gesamtstaat) Umschalten zeigt Finanzstatistik-Chrome", () => {
       { id: "bund", name: "Bund", income: 100, expenses: 90 },
       { id: "ktn", name: "Kantone", income: 60, expenses: 65 },
       { id: "gdn", name: "Gemeinden", income: 25, expenses: 20 },
-      { id: "sv", name: "Sozialversicherungen", income: 15, expenses: 15 },
     ],
     income: { bund: { "Steuern und Beiträge": 100 } },
     expenses: { bund: { "Soziale Sicherheit": 90 } },
@@ -484,7 +481,7 @@ test("FR-019 (Gesamtstaat) Umschalten zeigt Finanzstatistik-Chrome", () => {
   nodes.get("view-state").handlers.click();
   assert.equal(
     nodes.get("eyebrow").textContent,
-    "Finanzstatistik 2024 · Bund, Kantone, Gemeinden und Sozialversicherungen",
+    "Finanzstatistik 2024 · Bund, Kantone und Gemeinden",
   );
   assert.equal(nodes.get("kpi-income").textContent, "200.0 Mio. CHF");
   assert.equal(

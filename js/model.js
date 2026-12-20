@@ -906,7 +906,7 @@ export function buildStateOverview(state) {
         value: total,
         kind: "state-expense",
         side: "expense",
-        depth: 4,
+        depth: 3,
       });
       labels.push(makeLabel("state-expense", name, total, "right", { id: expenseId(name) }));
     }
@@ -934,6 +934,8 @@ export function buildStateOverview(state) {
       }
     }
   }
+  // FR-019: Kantone und Gemeinden stehen auf derselben Ebene (Bund links davor).
+  for (const level of levels) depth[level.id] = Math.min(2, depth[level.id] || 1);
 
   const inflow = {};
   const outflow = {};

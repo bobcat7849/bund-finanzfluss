@@ -13,34 +13,23 @@ from scripts import build_data
 def fixture_state():
     return {
         "year": 2024,
-        "totals": {"income": 200.0, "expenses": 200.0},
+        "totals": {"income": 190.0, "expenses": 190.0},
         "levels": [
             {"id": "bund", "name": "Bund", "income": 110.0, "expenses": 110.0},
-            {"id": "ktn", "name": "Kantone", "income": 50.0, "expenses": 50.0},
+            {"id": "ktn", "name": "Kantone", "income": 60.0, "expenses": 60.0},
             {"id": "gdn", "name": "Gemeinden", "income": 30.0, "expenses": 30.0},
-            {
-                "id": "sv",
-                "name": "Sozialversicherungen",
-                "income": 30.0,
-                "expenses": 30.0,
-            },
         ],
         "income": {
             "bund": {"Steuern und Beiträge": 100.0},
-            "ktn": {"Steuern und Beiträge": 50.0},
+            "ktn": {"Steuern und Beiträge": 60.0},
             "gdn": {"Steuern und Beiträge": 30.0},
-            "sv": {"Steuern und Beiträge": 20.0},
         },
         "expenses": {
-            "bund": {"Soziale Sicherheit": 90.0},
-            "ktn": {"Bildung und Forschung": 50.0},
+            "bund": {"Soziale Sicherheit": 100.0},
+            "ktn": {"Bildung und Forschung": 60.0},
             "gdn": {"Bildung und Forschung": 30.0},
-            "sv": {"Soziale Sicherheit": 30.0},
         },
-        "transfers": [
-            {"source": "bund", "target": "ktn", "value": 10.0},
-            {"source": "bund", "target": "sv", "value": 10.0},
-        ],
+        "transfers": [{"source": "bund", "target": "ktn", "value": 10.0}],
     }
 
 
@@ -51,15 +40,13 @@ class StateGateTests(unittest.TestCase):
 
     def test_income_total_mismatch_aborts(self):
         state = fixture_state()
-        state["totals"]["income"] = 210.0
+        state["totals"]["income"] = 200.0
         with self.assertRaises(build_data.BuildError):
             build_data.validate_state(state)
 
     def test_internal_transfer_mismatch_aborts(self):
         state = copy.deepcopy(fixture_state())
-        state["levels"][0]["income"] += 5.0
-        state["totals"]["income"] = 200.0
-        state["levels"][1]["income"] += 5.0
+        state["levels"][0]["expenses"] += 5.0
         with self.assertRaises(build_data.BuildError):
             build_data.validate_state(state)
 
@@ -73,7 +60,7 @@ class StateGateTests(unittest.TestCase):
         budget = {}
         build_data.attach_state(budget)
         self.assertIn("state", budget)
-        self.assertEqual(len(budget["state"]["levels"]), 4)
+        self.assertEqual(len(budget["state"]["levels"]), 3)
 
 
 if __name__ == "__main__":

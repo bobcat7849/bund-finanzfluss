@@ -10,7 +10,7 @@
 | Ausschnitt | Der im Fokus-Modus sichtbare Teil des Haushalts; die Brotkrume nennt «Ausschnitt \<Betrag\> von \<Total\>» mit Anteil. Nicht sichtbare Flüsse laufen in einen unsichtbaren Restausgleich. | |
 | Aufgabengebiet | Gliederungsebene der Ausgaben im EFV-Datensatz «Ausgaben nach Aufgabengebiet» (z. B. Soziale Wohlfahrt, Verkehr); die Unterebene wird im Fokus-Modus sichtbar. | Ressort |
 | Fiskaleinnahmen | Einnahmengruppe, die alle Steuerarten des Bundes zusammenfasst (z. B. Mehrwertsteuer, direkte Bundessteuer, Mineralölsteuer); nur Steuern dieser Gruppe können Bänder speisen; sie filtert die Einnahmen im Ausgaben-Fokus. | |
-| Staatsrechnung | Die Abrechnung des Bundes über ein abgeschlossenes Jahr; Haupt-Datenbasis der Seite — seit Issue #12 ergänzt um die ESTV-MWST-Statistik und die BFS-basierte Branchenschätzung für die Herkunfts-Sicht —, veröffentlicht jeweils im März des Folgejahres. | |
+| Staatsrechnung | Die Abrechnung des Bundes über ein abgeschlossenes Jahr; Datenbasis der Bundesansicht — seit Issue #12 ergänzt um die ESTV-MWST-Statistik und die BFS-basierte Branchenschätzung für die Herkunfts-Sicht —, veröffentlicht jeweils im März des Folgejahres. | |
 | Voranschlag | Das vom Parlament genehmigte Budget für ein kommendes Jahr, veröffentlicht jeweils im August; in der CSV enthalten, in v1 nicht dargestellt. | |
 | Bundespool | Der allgemeine Haushalt des Bundes, in dem ungebundene Einnahmen zusammenfliessen und über den frei verfügt wird; im Diagramm der mittlere Bund-Knoten. Gebundene Einnahmen fliessen an ihm vorbei. | Bund-Pool |
 | Knoten | Der mittlere Bund-Knoten: dunkler Balken, der alle ungebundenen Flüsse vereint; seine Höhe entspricht der Summe der ungebundenen Flüsse. Alle anderen Einheiten (Einnahmen, Ausgaben, Sonderrechnungen, Gruppen) heissen nicht Knoten. | |
@@ -24,3 +24,5 @@
 | Datenjahr | Jahr, auf das sich ein Statistikwert bezieht; darf bei der Herkunfts-Sicht vom Jahr der Staatsrechnung abweichen und wird im Diagramm benannt. | |
 | Subvention | Finanzielle Subvention im engen Sinn: Zahlung des Bundes an die Privatwirtschaft ohne unmittelbare gleichwertige Gegenleistung; Betrag, Position und Quelle je Regel kuratiert (FR-017). Beiträge an Sozialversicherungen sind keine Subventionen dieser Seite. | Finanzhilfe (unspezifisch), Subvention im EFK-Breitsinn |
 | Subventionsband | Farbiger Anteil innerhalb eines Aufgabengebiets, der als Subvention gilt; die Summe der Subventionsbänder eines Aufgabengebiets übersteigt dessen Wert nicht. | |
+| Gesamtstaat | Bund, Kantone, Gemeinden und Sozialversicherungen zusammen; in der Gesamtstaat-Ansicht je ein Pool, Transfers zwischen ihnen nur einmal gezählt. | |
+| Finanzstatistik | Jährliche EFV-Statistik über Bund, Kantone, Gemeinden und Sozialversicherungen; Datenbasis der Gesamtstaat-Ansicht, getrennt von der Staatsrechnung. | |

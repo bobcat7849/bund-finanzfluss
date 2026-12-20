@@ -169,7 +169,8 @@ STATE = {
     "expenses": {
         "bund": {
             "Allgemeine Verwaltung und Ausland": 6815.5,
-            "Öffentliche Sicherheit und Verteidigung": 7163.3,
+            "Öffentliche Sicherheit und Verteidigung": 1237.1,
+            "Verteidigung": 5926.2,
             "Bildung und Forschung": 4870.9,
             "Kultur, Sport und Freizeit": 2171.8,
             "Gesundheit": 291.9,
@@ -182,7 +183,8 @@ STATE = {
         },
         "ktn": {
             "Allgemeine Verwaltung und Ausland": 5734.0,
-            "Öffentliche Sicherheit und Verteidigung": 9531.2,
+            "Öffentliche Sicherheit und Verteidigung": 9284.3,
+            "Verteidigung": 246.9,
             "Bildung und Forschung": 29522.8,
             "Kultur, Sport und Freizeit": 2070.6,
             "Gesundheit": 16243.5,
@@ -195,7 +197,8 @@ STATE = {
         },
         "gdn": {
             "Allgemeine Verwaltung und Ausland": 6005.0,
-            "Öffentliche Sicherheit und Verteidigung": 3397.2,
+            "Öffentliche Sicherheit und Verteidigung": 3162.4,
+            "Verteidigung": 234.8,
             "Bildung und Forschung": 13534.2,
             "Kultur, Sport und Freizeit": 4118.5,
             "Gesundheit": 2602.2,

@@ -23,11 +23,12 @@ Einnahmen nach Art: Steuern und Beiträge (40), Regalien/Gebühren/Entgelte
 (41–42), Transfers von aussen (46/486/67 abzüglich erhaltener Transfers
 anderer Ebenen), übrige und Finanzeinnahmen (Rest). Ausgaben nach Funktion:
 zehn Gruppen nach Funktionscode (0–9), abzüglich der an andere Ebenen
-geleisteten Transferausgaben; die Schuldzinsen (Zinsausgaben 340: Bund
-1'262.5, Kantone 547.8, Gemeinden 638.0) sind aus «Finanzen und Steuern»
-separat ausgewiesen. Transfers zwischen Bund, Kantonen und Gemeinden werden
-je Ebenenpaar saldiert und einmal gezeigt (Bund→Kantone 27'873.6;
-Bund→Gemeinden 0.1; Gemeinden→Kantone 866.1).
+geleisteten Transferausgaben; separat ausgewiesen sind die Schuldzinsen
+(Zinsausgaben 340: Bund 1'262.5, Kantone 547.8, Gemeinden 638.0) und die
+Verteidigung (Funktion 16, ohne Transfers an andere Ebenen: Bund 5'926.2,
+Kantone 246.9, Gemeinden 234.8). Transfers zwischen Bund, Kantonen und
+Gemeinden werden je Ebenenpaar saldiert und einmal gezeigt (Bund→Kantone
+27'873.6; Bund→Gemeinden 0.1; Gemeinden→Kantone 866.1).
 
 Refresh: nach der definitiven Publikation im Sommer `STATE` und diese Tabelle
 nachziehen; Abweichungen sind ein Befund (FR-013, NFR-002).

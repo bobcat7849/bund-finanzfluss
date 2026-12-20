@@ -215,6 +215,23 @@ export function buildOptions(modelView, options = {}) {
   const data = modelView.nodes.map(nodeData);
   const links = (modelView.edges || []).map(edgeData);
   balanceCenter(data, links);
+  // FR-019: unsichtbarer Platzhalter unten in der Bund-Spalte hebt den
+  // Bund-Knoten an, damit die Bänder zu Kantonen/Gemeinden sichtbar verlaufen.
+  if (modelView.mode === "state") {
+    const bund = (modelView.nodes || []).find((node) => node.id === "state-pool:bund");
+    if (bund) {
+      data.push({
+        name: "hidden:state-spacer",
+        value: round1((Number(bund.value) || 0) * 2.1),
+        depth: 1,
+        kind: "hidden",
+        display: "",
+        silent: true,
+        itemStyle: { color: PALETTE.rest, borderWidth: 0, opacity: 0 },
+        label: { show: false },
+      });
+    }
+  }
   const gutter = labelGutter(options.width);
 
   return {

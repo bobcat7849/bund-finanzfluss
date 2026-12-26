@@ -492,13 +492,23 @@ export function buildOverview(budget) {
   }
   for (const group of childrenOf(budget.expenses)) {
     const id = nodeId(EXPENSE_PREFIX, group.name);
+    // FR-006: echte Unterebene — einziges Kind mit gleichem Namen und ohne
+    // beitragende Einnahmen (Bänder) zeigt im Fokus nichts Neues und ist
+    // kein Fokus-Einstieg.
+    const kids = childrenOf(group);
+    const realChildren =
+      kids.length !== 1 ||
+      kids[0].name !== group.name ||
+      bands.some(
+        (band) => band.zielArt !== "sonderrechnung" && band.target === group.name,
+      );
     nodes.push({
       id,
       name: group.name,
       value: group.value,
       kind: "expense",
       side: "expense",
-      hasChildren: childrenOf(group).length > 0,
+      hasChildren: realChildren,
     });
     const subsidy = subsidyByGroup[group.name] || null;
     const subsidyAmount = subsidy ? subsidy.amount : 0;

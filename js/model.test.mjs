@@ -602,6 +602,38 @@ test("TC-J2 (FR-015) origin-Felder an Knoten, Kanten und Labels", () => {
   assert.equal(labels.get("Direkte Bundessteuer natürliche Personen").estimate, false);
 });
 
+test("FR-006 Ausgaben ohne echte Unterebene sind kein Fokus-Einstieg", () => {
+  const budget = budgetFixture();
+  budget.expenses.children.push({
+    name: "Gesundheit",
+    value: 10,
+    children: [{ name: "Gesundheit", value: 10 }],
+  });
+  const withoutBand = buildModel(budget).nodes.find(
+    (node) => node.kind === "expense" && node.name === "Gesundheit",
+  );
+  assert.equal(withoutBand.hasChildren, false);
+
+  // Mit beitragender Einnahme (Band) bleibt das Gebiet ein Fokus-Einstieg.
+  budget.earmarks.push(
+    rule({
+      anchor: "Mehrwertsteuer",
+      base: "Mehrwertsteuer",
+      baseValue: 30,
+      amount: 2,
+      rule: "Anteil an die Gesundheit",
+      purpose: "Gesundheit",
+      purposeLabel: "Gesundheit (MWST)",
+      expenseGroup: "Gesundheit",
+      expenseChild: "Gesundheit",
+    }),
+  );
+  const withBand = buildModel(budget).nodes.find(
+    (node) => node.kind === "expense" && node.name === "Gesundheit",
+  );
+  assert.equal(withBand.hasChildren, true);
+});
+
 test("TC-J3 (FR-006) Übersicht ohne Herkunfts-Ebene", () => {
   const plain = buildModel(budgetFixture());
   const withOrigins = buildModel(budgetWithOrigins());

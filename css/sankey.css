@@ -114,6 +114,13 @@
   cursor: pointer;
 }
 
+/* FR-006: klickbare Bezeichnungen (Knoten mit Unterebene) sind unterstrichen. */
+.label--action .label__main {
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 2px;
+}
+
 /* ---------- Tooltip (FR-004) ---------- */
 
 .tip {

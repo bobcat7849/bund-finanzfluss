@@ -277,6 +277,8 @@ export function clickAction(node, totals = {}, options = {}) {
   if (node.kind === "income") side = "income";
   if (node.kind === "expense") side = "expense";
   if (!side) return null;
+  // FR-006: Fokus-Einstiege sind nur Knoten mit Unterebene.
+  if (!node.hasChildren) return null;
   if (options.allowEnter === false) return null;
   return {
     type: "enter",

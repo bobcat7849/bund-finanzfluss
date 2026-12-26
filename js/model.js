@@ -155,6 +155,7 @@ function incomeNodes(budget) {
           value: child.value,
           kind: "income",
           side: "income",
+          hasChildren: childrenOf(child).length > 0,
         });
       }
     } else {
@@ -164,6 +165,7 @@ function incomeNodes(budget) {
         value: group.value,
         kind: "income",
         side: "income",
+        hasChildren: children.length > 0,
       });
     }
   }
@@ -490,7 +492,14 @@ export function buildOverview(budget) {
   }
   for (const group of childrenOf(budget.expenses)) {
     const id = nodeId(EXPENSE_PREFIX, group.name);
-    nodes.push({ id, name: group.name, value: group.value, kind: "expense", side: "expense" });
+    nodes.push({
+      id,
+      name: group.name,
+      value: group.value,
+      kind: "expense",
+      side: "expense",
+      hasChildren: childrenOf(group).length > 0,
+    });
     const subsidy = subsidyByGroup[group.name] || null;
     const subsidyAmount = subsidy ? subsidy.amount : 0;
     const hasSubsidy = subsidyAmount > FLOW_EPSILON;

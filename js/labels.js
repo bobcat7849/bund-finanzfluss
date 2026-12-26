@@ -260,7 +260,10 @@ export function nodeTooltipData(model, node) {
 
   if (node.kind === "residual") payload.residual = true;
   if (node.kind === "focus" || node.kind === "summary") payload.hasChildren = false;
-  if (node.kind === "income" || node.kind === "expense") payload.hasChildren = true;
+  if (node.kind === "income" || node.kind === "expense") {
+    // FR-006: nur Knoten mit Unterebene sind Fokus-Einstiege; der Hinweis folgt.
+    payload.hasChildren = Boolean(node.hasChildren);
+  }
 
   if (node.kind === "income") {
     const rules = [];

@@ -605,7 +605,10 @@ test("TC-J2 (FR-015) origin-Felder an Knoten, Kanten und Labels", () => {
 test("TC-J3 (FR-006) Übersicht ohne Herkunfts-Ebene", () => {
   const plain = buildModel(budgetFixture());
   const withOrigins = buildModel(budgetWithOrigins());
-  assert.deepEqual(withOrigins.nodes, plain.nodes);
+  // FR-006: die Kinderzahl (hasChildren) unterscheidet sich mit Herkunfts-Ebene;
+  // sonst bleiben die Modelle identisch — origin bleibt der Fokus-Sicht vorbehalten.
+  const strip = (model) => model.nodes.map(({ hasChildren, ...node }) => node);
+  assert.deepEqual(strip(withOrigins), strip(plain));
   assert.deepEqual(withOrigins.edges, plain.edges);
   assert.deepEqual(withOrigins.labels, plain.labels);
   assert.ok(!withOrigins.nodes.some((node) => "origin" in node));

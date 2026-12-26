@@ -434,14 +434,20 @@ test("TC-5.6 (FR-001) Bootstrap, notMerge-Rebuild, Klick und Resize", () => {
   // Klick-Mapping: Bund = zurück, Einnahmen/Ausgaben = Fokus.
   handlers.get("click")({ dataType: "node", data: { name: "bund", node: overview.nodes.find((n) => n.kind === "bund") } });
   assert.equal(focus.leaves, 1);
-  const incomeNode = overview.nodes.find((node) => node.kind === "income" && node.name === "Mehrwertsteuer");
+  const incomeNode = overview.nodes.find((node) => node.kind === "income" && node.hasChildren);
   handlers.get("click")({ dataType: "node", data: { name: incomeNode.id, node: incomeNode } });
   assert.deepEqual(focus.entered[0], {
     side: "income",
-    name: "Mehrwertsteuer",
-    extra: { value: 30, total: 100 },
+    name: incomeNode.name,
+    extra: { value: incomeNode.value, total: 100 },
   });
-  const expenseNode = traffic.nodes.find((node) => node.kind === "expense");
+  // FR-006: Einnahme ohne Unterebene (Mehrwertsteuer im Fixture) ist kein Einstieg.
+  const leaf = overview.nodes.find(
+    (node) => node.kind === "income" && node.name === "Mehrwertsteuer",
+  );
+  handlers.get("click")({ dataType: "node", data: { name: leaf.id, node: leaf } });
+  assert.equal(focus.entered.length, 1);
+  const expenseNode = overview.nodes.find((node) => node.kind === "expense" && node.hasChildren);
   handlers.get("click")({ dataType: "node", data: { name: expenseNode.id, node: expenseNode } });
   assert.equal(focus.entered[1].side, "expense");
   assert.equal(focus.entered[1].name, expenseNode.name);
@@ -578,15 +584,26 @@ test("Klick-Ziel reiner Helfer (FR-006)", () => {
   assert.deepEqual(clickAction({ kind: "hidden", name: "x" }), null);
   // Rider #6-B: «Übrige Einnahmen» ist kein Fokus-Einstieg.
   assert.equal(clickAction({ kind: "residual", name: "Übrige Einnahmen", value: 40 }, totals), null);
-  assert.deepEqual(clickAction({ kind: "expense", name: "Verkehr", value: 40 }, totals), {
-    type: "enter",
-    side: "expense",
-    name: "Verkehr",
-    extra: { value: 40, total: 90 },
-  });
+  assert.deepEqual(
+    clickAction({ kind: "expense", name: "Verkehr", value: 40, hasChildren: true }, totals),
+    {
+      type: "enter",
+      side: "expense",
+      name: "Verkehr",
+      extra: { value: 40, total: 90 },
+    },
+  );
+  // FR-006: Knoten ohne Unterebene sind kein Fokus-Einstieg.
+  assert.equal(
+    clickAction({ kind: "expense", name: "Verkehr", value: 40, hasChildren: false }, totals),
+    null,
+  );
+  assert.equal(clickAction({ kind: "income", name: "Zölle", value: 40 }, totals), null);
   // Im Fokus bleibt nur der Rückweg, kein Einstieg in eine zweite Ebene.
   assert.deepEqual(
-    clickAction({ kind: "expense", name: "Verkehr", value: 40 }, totals, { allowEnter: false }),
+    clickAction({ kind: "expense", name: "Verkehr", value: 40, hasChildren: true }, totals, {
+      allowEnter: false,
+    }),
     null,
   );
   assert.deepEqual(clickAction({ kind: "bund", name: "Bund" }, totals, { allowEnter: false }), {
@@ -600,6 +617,7 @@ test("TC-J5 (FR-015) Herkunfts-Knoten im Fokus ohne Einstieg", () => {
     kind: "income",
     name: "HANDEL",
     value: 18,
+    hasChildren: true,
     origin: {
       kind: "estimate",
       dataYear: 2024,

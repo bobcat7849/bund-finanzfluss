@@ -275,6 +275,15 @@ export function nodeTooltipData(model, node) {
     );
     const rules = edge && edge.band && Array.isArray(edge.band.rules) ? edge.band.rules : [];
     if (rules.length) payload.subsidy = { amount: edge.value, rules };
+    // FR-004: Ausgaben-Knoten nennen die Regeln aller in sie laufenden
+    // Bänder — in der Übersicht je Gruppe (band.target), im Fokus je Kind
+    // (band.child). Sonderrechnungs-Bänder gehören zum Sonderrechnungs-Knoten.
+    const incoming = (model.bands || []).filter(
+      (band) =>
+        band.zielArt !== "sonderrechnung" &&
+        (band.target === node.name || band.child === node.name),
+    );
+    if (incoming.length) payload.bandRules = incoming;
   }
   return payload;
 }

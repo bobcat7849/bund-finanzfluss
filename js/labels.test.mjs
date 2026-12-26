@@ -396,6 +396,59 @@ test("FR-004 Sonderrechnungs-Tooltip: Name, Betrag, Vermerk, Band-Regeln, kein A
   assert.ok(!html.includes("der Einnahmen"), "kein Anteil am Seiten-Total");
 });
 
+test("FR-004 Ausgaben-Knoten: Regeln aller einlaufenden Bänder im Tooltip", () => {
+  const band = {
+    anchor: "Verrechnungssteuer",
+    target: "Finanzen und Steuern",
+    child: "Anteile an Bundeseinnahmen",
+    zielArt: "budget",
+    binding: "Kantonsanteil",
+    purpose: "Kantone",
+    purposeLabel: "Anteile an Bundeseinnahmen",
+    amount: 597,
+    rules: [rule({ anchor: "Verrechnungssteuer", purposeLabel: "Anteile an Bundeseinnahmen" })],
+  };
+  const model = {
+    mode: "overview",
+    totals: { income: 100, expenses: 90 },
+    bands: [band],
+    nodes: [
+      {
+        id: "expense:Finanzen und Steuern",
+        name: "Finanzen und Steuern",
+        kind: "expense",
+        value: 1000,
+      },
+    ],
+  };
+
+  const data = nodeTooltipData(model, model.nodes[0]);
+  assert.equal(data.bandRules.length, 1);
+  const html = nodeTooltip(data);
+  assert.match(html, /Finanzen und Steuern/);
+  assert.match(html, /Kantonsanteil: Anteile an Bundeseinnahmen/);
+  assert.match(html, /Tabaksteuer 10\.0 Mio\. CHF \(66\.7 %\)/);
+  assert.match(html, /Quelle/);
+  assert.match(html, /Rechtsgrund/);
+
+  // Im Fokus trägt das Kinder-Label dieselben Regeln (band.child).
+  const childModel = {
+    ...model,
+    bands: [band],
+    nodes: [
+      {
+        id: "expense:Anteile an Bundeseinnahmen",
+        name: "Anteile an Bundeseinnahmen",
+        kind: "expense",
+        value: 700,
+      },
+    ],
+  };
+  const childData = nodeTooltipData(childModel, childModel.nodes[0]);
+  assert.equal(childData.bandRules.length, 1);
+  assert.ok(!nodeTooltipData(childModel, { ...childModel.nodes[0], name: "Finanzausgleich" }).bandRules);
+});
+
 test("TC-SUB-310 (FR-016) Subventions-Marker am Gebiets-Label", () => {
   const marker = STRINGS.subsidy.marker;
   assert.equal(

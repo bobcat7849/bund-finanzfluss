@@ -92,6 +92,21 @@ test("TC-U2 (FR-015) Herkunfts-Tooltip: Quelle, Jahr, Schätzungsvermerk, Escapi
   assert.match(estimate, /Datenjahr 2024/);
 });
 
+test("FR-004 gebundene Einnahme: zweckgebundene Beträge samt Quelle und Rechtsgrund", () => {
+  const html = nodeTooltip({
+    name: "Tabaksteuer",
+    kind: "income",
+    value: 10,
+    total: 100,
+    earmarkRules: [
+      rule({ amount: 10, purposeLabel: "AHV/IV (Tabaksteuer)" }),
+    ],
+  });
+  assert.match(html, /davon zweckgebunden: 10\.0 Mio\. CHF an AHV\/IV/);
+  assert.match(html, /Quelle: <a /);
+  assert.match(html, /Rechtsgrund: <a /);
+});
+
 test("FR-004: Quelle und Rechtsgrund sind verlinkte https-Angaben", () => {
   const rules = [
     rule(),

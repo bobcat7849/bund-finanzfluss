@@ -218,6 +218,8 @@ export function nodeTooltip(node, strings = STRINGS) {
     );
     lines.push(muted(strings.tooltip.earmarked(items.join(", "))));
     lines.push(small(`${esc(strings.tooltip.source)}: ${sourceLines(rules)}`));
+    const legal = legalLines(rules);
+    if (legal) lines.push(small(`${esc(strings.tooltip.legal)}: ${legal}`));
   }
 
   if (node.residual) lines.push(muted(strings.tooltip.residual));

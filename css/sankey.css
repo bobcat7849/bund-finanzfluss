@@ -114,7 +114,9 @@
   cursor: pointer;
 }
 
-/* FR-006: klickbare Bezeichnungen (Knoten mit Unterebene) sind unterstrichen. */
+/* FR-006: klickbare Bezeichnungen (Knoten mit Unterebene) sind unterstrichen.
+   Links läuft der Text über .label__main, rechts direkt auf dem Label-Element. */
+.label--action,
 .label--action .label__main {
   text-decoration: underline;
   text-decoration-thickness: 1px;

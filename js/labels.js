@@ -239,13 +239,6 @@ export function nodeTooltipData(model, node) {
     payload.total = totals.expenses;
   } else if (node.kind === "pool") {
     // Ebenen-Pool: Betrag ohne Anteil am Seiten-Total
-  } else if (node.kind === "bund") {
-    payload.income = totals.income;
-    payload.expenses = totals.expenses;
-    payload.earmarked = Math.round(
-      (model.bands || []).reduce((sum, band) => sum + (Number(band.amount) || 0), 0) * 10,
-    ) / 10;
-    payload.total = totals.income;
   } else if (node.kind === "expense" || node.kind === "summary") {
     payload.total = totals.expenses;
   } else if (node.kind === "sonderrechnung") {

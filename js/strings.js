@@ -160,7 +160,6 @@ export const STRINGS = Object.freeze({
     earmarkItem: (value, purpose) => `${mio(value)} an ${purpose}`,
     residual: "Summe der übrigen Einnahmearten",
     focus: "Klick: Fokus auf diese Einnahme oder Ausgabe",
-    back: "Klick: zurück zur Übersicht",
     band: (binding, purposeLabel) => `${binding}: ${purposeLabel}`,
     bandShare: (value, income) => `${mio(value)} · ${percent(value, income)} der Einnahmen`,
     rule: (base, value, baseValue, ruleText) =>
@@ -177,7 +176,5 @@ export const STRINGS = Object.freeze({
     openness: (open, controlTotal, components) =>
       `Offen ausgewiesen: ${mio(open)} (Kontrolltotal ${mio(controlTotal)}, dargestellt ${mio(components)}; nicht weggebucht)`,
     link: (source, target) => `${source} → ${target}`,
-    bund: (income, expenses, earmarked) =>
-      `Einnahmen ${mio(income)} · Ausgaben ${mio(expenses)} · davon zweckgebunden ${mio(earmarked)}`,
   }),
 });

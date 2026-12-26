@@ -206,11 +206,6 @@ export function nodeTooltip(node, strings = STRINGS) {
     const block = subsidyTooltip(node.subsidy, strings);
     if (block) lines.push(block);
   }
-  if (node.kind === "bund" && Number.isFinite(node.income)) {
-    lines.push(muted(strings.tooltip.bund(node.income, node.expenses, node.earmarked)));
-    lines.push(muted(strings.tooltip.back));
-  }
-
   const rules = Array.isArray(node.earmarkRules) ? node.earmarkRules : [];
   if (rules.length) {
     const items = rules.map((rule) =>
@@ -266,24 +261,3 @@ export function bandTooltip(band, incomeTotal, strings = STRINGS) {
   return lines.join("<br>");
 }
 
-/**
- * Tooltip eines Flusses: bei Bändern der Band-Tooltip, sonst Quelle → Ziel.
- * @param {Record<string, any>} link
- * @param {number} incomeTotal
- * @param {typeof STRINGS} [strings]
- * @returns {string}
- */
-export function edgeTooltip(link, incomeTotal, strings = STRINGS) {
-  if (!link) return "";
-  if (link.kind === "subsidy") {
-    const block = subsidyTooltip(link.band || link, strings);
-    if (block) return block;
-  }
-  if (link.band) return bandTooltip(link.band, incomeTotal, strings);
-  const lines = [];
-  if (link.source && link.target) {
-    lines.push(muted(strings.tooltip.link(link.source, link.target)));
-  }
-  if (Number.isFinite(link.value)) lines.push(esc(mio(link.value)));
-  return lines.join("<br>");
-}

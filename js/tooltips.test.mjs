@@ -9,7 +9,6 @@ import assert from "node:assert/strict";
 import {
   bandRulesTooltip,
   bandTooltip,
-  edgeTooltip,
   legalLines,
   nodeTooltip,
   sourceLines,
@@ -181,9 +180,6 @@ test("TC-SUB-304 (FR-016) Subventions-Tooltip je Regel: Position, Betrag, Quelle
   );
   assert.match(html, /10\.0 Mio\. CHF · Wirtschaft › Energie · Gebäudeprogramm/);
   assert.match(html, /Quelle: <a /);
-
-  // Kanten-Hover (Subventionsband) nutzt denselben Block.
-  assert.equal(edgeTooltip({ kind: "subsidy", band: subsidy }, 100), html);
 
   // Gebiets-Label im View-Modell reicht die Regeln an den Knoten-Tooltip durch.
   const node = {
